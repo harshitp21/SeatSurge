@@ -3,6 +3,7 @@ import { env } from './config/env.js';
 import { getRedis } from './lib/redis.js';
 import { getQueues } from './lib/queues.js';
 import { requestContext } from './middleware/requestContext.js';
+import { createRateLimiter } from './middleware/rateLimit.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { UserRepository } from './repositories/UserRepository.js';
 import { VenueRepository } from './repositories/VenueRepository.js';
@@ -88,9 +89,49 @@ export function createApp(deps = {}) {
     deps.bookingService ||
     new BookingService({
       bookingRepository,
+      showRepository,
       holdService,
+      catalogService,
       paymentQueue,
+      eventBus: deps.eventBus || null,
     });
+
+  const rateLimitEnabled = deps.rateLimitEnabled ?? env.NODE_ENV !== 'test';
+  const limits = {
+    windowMs: env.RATE_LIMIT_WINDOW_MS,
+    globalIpMax: env.RATE_LIMIT_GLOBAL_IP_MAX,
+    holdUserMax: env.RATE_LIMIT_HOLD_USER_MAX,
+    holdIpMax: env.RATE_LIMIT_HOLD_IP_MAX,
+    bookingUserMax: env.RATE_LIMIT_BOOKING_USER_MAX,
+    bookingIpMax: env.RATE_LIMIT_BOOKING_IP_MAX,
+    ...(deps.rateLimits || {}),
+  };
+
+  const globalRateLimiter = createRateLimiter({
+    redis: redisClient,
+    bucket: 'global',
+    windowMs: limits.windowMs,
+    ipLimit: limits.globalIpMax,
+    enabled: rateLimitEnabled,
+  });
+
+  const holdRateLimiter = createRateLimiter({
+    redis: redisClient,
+    bucket: 'holds',
+    windowMs: limits.windowMs,
+    ipLimit: limits.holdIpMax,
+    userLimit: limits.holdUserMax,
+    enabled: rateLimitEnabled,
+  });
+
+  const bookingRateLimiter = createRateLimiter({
+    redis: redisClient,
+    bucket: 'bookings',
+    windowMs: limits.windowMs,
+    ipLimit: limits.bookingIpMax,
+    userLimit: limits.bookingUserMax,
+    enabled: rateLimitEnabled,
+  });
 
   const authController = new AuthController(authService);
   const adminController = new AdminController(adminService);
@@ -102,11 +143,12 @@ export function createApp(deps = {}) {
     res.status(200).json({ status: 'ok', uptime: process.uptime() });
   });
 
+  app.use(globalRateLimiter);
   app.use('/auth', createAuthRouter(authController));
   app.use('/admin', createAdminRouter(adminController));
   app.use('/', createCatalogRouter(catalogController));
-  app.use('/', createHoldRouter(holdController));
-  app.use('/', createBookingRouter(bookingController, { redis: redisClient }));
+  app.use('/', createHoldRouter(holdController, { holdRateLimiter }));
+  app.use('/', createBookingRouter(bookingController, { redis: redisClient, bookingRateLimiter }));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -1,11 +1,23 @@
 import { BOOKING_STATUS, ROLES } from '../config/constants.js';
-import { ForbiddenError, NotFoundError } from '../lib/errors.js';
+import { DOMAIN_EVENTS } from '../events/eventBus.js';
+import { ConflictError, ForbiddenError, NotFoundError } from '../lib/errors.js';
+import { BookingStateMachine } from './BookingStateMachine.js';
 
 export class BookingService {
-  constructor({ bookingRepository, holdService, paymentQueue }) {
+  constructor({
+    bookingRepository,
+    showRepository = null,
+    holdService,
+    catalogService = null,
+    paymentQueue,
+    eventBus = null,
+  }) {
     this.bookingRepository = bookingRepository;
+    this.showRepository = showRepository;
     this.holdService = holdService;
+    this.catalogService = catalogService;
     this.paymentQueue = paymentQueue;
+    this.eventBus = eventBus;
   }
 
   async initiateCheckout({ userId, holdId, idempotencyKey }) {
@@ -76,5 +88,52 @@ export class BookingService {
 
   async listUserBookings(userId) {
     return this.bookingRepository.listByUserId(userId);
+  }
+
+  async cancelBooking({ bookingId, userId, role }) {
+    const booking = await this.bookingRepository.findById(bookingId);
+    if (!booking) {
+      throw new NotFoundError('Booking not found');
+    }
+
+    if (role !== ROLES.ADMIN && booking.userId !== userId) {
+      throw new ForbiddenError('You do not have permission to cancel this booking');
+    }
+
+    BookingStateMachine.assertTransition(booking.status, BOOKING_STATUS.CANCELLED);
+
+    if (this.showRepository) {
+      const show = await this.showRepository.findById(booking.showId);
+      if (show && new Date(show.startsAt) <= new Date()) {
+        throw new ConflictError('Cannot cancel booking after the show has started');
+      }
+    }
+
+    const txResult = await this.bookingRepository.cancelBookingTransaction({
+      bookingId,
+      actorId: userId,
+      showId: booking.showId,
+    });
+
+    if (!txResult.applied) {
+      throw new ConflictError(`Booking cannot be cancelled in status ${txResult.status}`);
+    }
+
+    if (this.catalogService) {
+      await this.catalogService.invalidateBookedSeats(booking.showId);
+    }
+
+    this.eventBus?.emit(DOMAIN_EVENTS.BOOKING_CANCELLED, {
+      bookingId,
+      userId,
+      showId: booking.showId,
+      releasedSeatIds: txResult.releasedSeatIds,
+    });
+
+    return {
+      bookingId,
+      status: BOOKING_STATUS.CANCELLED,
+      releasedSeatIds: txResult.releasedSeatIds,
+    };
   }
 }

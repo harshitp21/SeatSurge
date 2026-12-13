@@ -185,6 +185,56 @@ export class BookingRepository {
   }
 
   /**
+   * Atomically cancels a CONFIRMED booking:
+   * - Locks booking row FOR UPDATE
+   * - Deletes booking_seats so seats immediately become available again
+   * - Updates booking status to CANCELLED
+   * - Records an audit_log entry in the same transaction
+   */
+  async cancelBookingTransaction({ bookingId, actorId, showId }) {
+    return withTransaction(async (client) => {
+      const { rows: locked } = await client.query(
+        `SELECT id, status FROM bookings WHERE id = $1 FOR UPDATE`,
+        [bookingId]
+      );
+      if (!locked[0]) {
+        return { applied: false, reason: 'NOT_FOUND' };
+      }
+      if (locked[0].status !== BOOKING_STATUS.CONFIRMED) {
+        return { applied: false, reason: 'INVALID_STATUS', status: locked[0].status };
+      }
+
+      const { rows: deletedSeats } = await client.query(
+        `DELETE FROM booking_seats
+         WHERE booking_id = $1
+         RETURNING seat_id`,
+        [bookingId]
+      );
+      const releasedSeatIds = deletedSeats.map((r) => r.seat_id);
+
+      const { rows: updatedRows } = await client.query(
+        `UPDATE bookings
+         SET status = $2, updated_at = NOW()
+         WHERE id = $1
+         RETURNING id, user_id, show_id, status, total_amount, idempotency_key, created_at, updated_at`,
+        [bookingId, BOOKING_STATUS.CANCELLED]
+      );
+
+      await client.query(
+        `INSERT INTO audit_log (actor_id, action, entity, entity_id, meta)
+         VALUES ($1, 'BOOKING_CANCELLED', 'booking', $2, $3::jsonb)`,
+        [actorId, bookingId, JSON.stringify({ showId, releasedSeatIds })]
+      );
+
+      return {
+        applied: true,
+        booking: this.#mapBooking(updatedRows[0]),
+        releasedSeatIds,
+      };
+    });
+  }
+
+  /**
    * Returns all permanently booked seat IDs for a given show.
    * Backed by booking_seats(show_id, seat_id) with UNIQUE(show_id, seat_id).
    */

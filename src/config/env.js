@@ -21,6 +21,13 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(16).default('dev-only-secret-change-in-production-1234'),
   JWT_EXPIRES_IN: z.string().min(1).default('1d'),
   BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(15).default(10),
+
+  RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60000),
+  RATE_LIMIT_GLOBAL_IP_MAX: z.coerce.number().int().positive().default(120),
+  RATE_LIMIT_HOLD_USER_MAX: z.coerce.number().int().positive().default(15),
+  RATE_LIMIT_HOLD_IP_MAX: z.coerce.number().int().positive().default(40),
+  RATE_LIMIT_BOOKING_USER_MAX: z.coerce.number().int().positive().default(10),
+  RATE_LIMIT_BOOKING_IP_MAX: z.coerce.number().int().positive().default(30),
 });
 
 const parsed = envSchema.safeParse(process.env);

@@ -1,4 +1,8 @@
-import { ACQUIRE_HOLD_LUA, RELEASE_HOLD_LUA } from '../../src/lib/luaScripts.js';
+import {
+  ACQUIRE_HOLD_LUA,
+  RELEASE_HOLD_LUA,
+  SLIDING_WINDOW_RATE_LIMIT_LUA,
+} from '../../src/lib/luaScripts.js';
 
 /**
  * Lightweight in-memory Redis double for unit/integration tests when no live Redis is running.
@@ -188,6 +192,35 @@ export class MockRedis {
       }
       this.store.delete(keys[0]);
       return 1;
+    }
+
+    if (script === SLIDING_WINDOW_RATE_LIMIT_LUA) {
+      const key = keys[0];
+      const nowMs = Number(argv[0]);
+      const windowMs = Number(argv[1]);
+      const limit = Number(argv[2]);
+      const member = argv[3];
+      const windowStart = nowMs - windowMs;
+
+      if (!this.zsets.has(key)) this.zsets.set(key, new Map());
+      const zset = this.zsets.get(key);
+
+      for (const [m, score] of zset.entries()) {
+        if (score <= windowStart) {
+          zset.delete(m);
+        }
+      }
+
+      const count = zset.size;
+      if (count >= limit) {
+        const scores = [...zset.values()].sort((a, b) => a - b);
+        const retryAfterMs =
+          scores.length > 0 ? Math.max(1000, windowMs - (nowMs - scores[0])) : windowMs;
+        return [0, count, retryAfterMs];
+      }
+
+      zset.set(member, nowMs);
+      return [1, count + 1, 0];
     }
 
     throw new Error('MockRedis: unsupported Lua script');

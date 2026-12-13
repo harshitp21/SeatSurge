@@ -23,4 +23,23 @@ export class AuditRepository {
       createdAt: row.created_at,
     };
   }
+
+  async listByEntity(entity, entityId) {
+    const { rows } = await this.db.query(
+      `SELECT id, actor_id, action, entity, entity_id, meta, created_at
+       FROM audit_log
+       WHERE entity = $1 AND entity_id = $2
+       ORDER BY created_at DESC`,
+      [entity, entityId]
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      actorId: row.actor_id,
+      action: row.action,
+      entity: row.entity,
+      entityId: row.entity_id,
+      meta: row.meta,
+      createdAt: row.created_at,
+    }));
+  }
 }

@@ -31,6 +31,12 @@ export function createBookingRouter(
     validate(bookingIdParamSchema, 'params'),
     bookingController.getBooking
   );
+  router.post(
+    '/bookings/:id/cancel',
+    authenticate,
+    validate(bookingIdParamSchema, 'params'),
+    bookingController.cancelBooking
+  );
 
   return router;
 }
