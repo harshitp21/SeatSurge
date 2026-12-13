@@ -3,22 +3,40 @@ import { createApp } from './app.js';
 import { logger } from './lib/logger.js';
 import { closePool } from './lib/db.js';
 import { closeRedis } from './lib/redis.js';
+import { closeQueues } from './lib/queues.js';
 
-const app = createApp();
+let shuttingDown = false;
+
+const app = createApp({
+  isShuttingDown: () => shuttingDown,
+});
 
 const server = app.listen(env.PORT, () => {
-  logger.info({ port: env.PORT, env: env.NODE_ENV }, 'SeatSurge API listening');
+  logger.info(
+    { port: env.PORT, env: env.NODE_ENV, instanceId: process.env.INSTANCE_ID || 'local' },
+    'SeatSurge API listening'
+  );
 });
 
 async function shutdown(signal) {
-  logger.info({ signal }, 'Shutting down SeatSurge API');
+  if (shuttingDown) return;
+  shuttingDown = true;
+  logger.info({ signal }, 'Graceful shutdown initiated: draining in-flight requests');
+
+  // Safety timeout so hanging keep-alive connections do not block container stop indefinitely.
+  const forceTimer = setTimeout(() => {
+    logger.error('Graceful shutdown timed out, forcing exit');
+    process.exit(1);
+  }, 10000);
+  forceTimer.unref();
+
   server.close(async () => {
-    await Promise.all([closePool(), closeRedis()]);
-    logger.info('Shutdown complete');
+    await Promise.all([closeQueues(), closePool(), closeRedis()]);
+    clearTimeout(forceTimer);
+    logger.info('Graceful shutdown complete');
     process.exit(0);
   });
 }
 
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
-

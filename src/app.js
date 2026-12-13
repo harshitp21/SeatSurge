@@ -1,8 +1,10 @@
 import express from 'express';
 import { env } from './config/env.js';
+import { pool as defaultPool } from './lib/db.js';
 import { getRedis } from './lib/redis.js';
 import { getQueues } from './lib/queues.js';
-import { requestContext } from './middleware/requestContext.js';
+import { MetricsCollector } from './lib/metrics.js';
+import { createRequestContext } from './middleware/requestContext.js';
 import { createRateLimiter } from './middleware/rateLimit.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { UserRepository } from './repositories/UserRepository.js';
@@ -34,7 +36,11 @@ export function createApp(deps = {}) {
   const app = express();
   app.set('trust proxy', true);
 
-  app.use(requestContext);
+  const metrics = deps.metrics || new MetricsCollector();
+  const isShuttingDown = deps.isShuttingDown || (() => false);
+  const dbPool = deps.dbPool || defaultPool;
+
+  app.use(createRequestContext(metrics));
   app.use(express.json({ limit: '1mb' }));
 
   const redisClient = deps.redis || getRedis();
@@ -79,6 +85,7 @@ export function createApp(deps = {}) {
       venueRepository,
       bookingRepository,
       redis: redisClient,
+      metrics,
     });
 
   const paymentQueue = deps.paymentQueue || {
@@ -140,7 +147,49 @@ export function createApp(deps = {}) {
   const bookingController = new BookingController(bookingService);
 
   app.get('/health', (_req, res) => {
-    res.status(200).json({ status: 'ok', uptime: process.uptime() });
+    if (isShuttingDown()) {
+      return res.status(503).json({ status: 'shutting_down' });
+    }
+    return res.status(200).json({
+      status: 'ok',
+      instanceId: process.env.INSTANCE_ID || 'local',
+      uptime: process.uptime(),
+    });
+  });
+
+  app.get('/ready', async (_req, res) => {
+    if (isShuttingDown()) {
+      return res.status(503).json({ status: 'shutting_down' });
+    }
+
+    const checks = { postgres: 'down', redis: 'down' };
+    try {
+      await dbPool.query('SELECT 1');
+      checks.postgres = 'up';
+    } catch {
+      checks.postgres = 'down';
+    }
+
+    try {
+      const pong = await redisClient.ping();
+      checks.redis = pong === 'PONG' ? 'up' : 'down';
+    } catch {
+      checks.redis = 'down';
+    }
+
+    const ready = checks.postgres === 'up' && checks.redis === 'up';
+    return res.status(ready ? 200 : 503).json({
+      status: ready ? 'ready' : 'not_ready',
+      checks,
+    });
+  });
+
+  app.get('/metrics', (req, res) => {
+    if (req.query.format === 'prometheus' || req.accepts(['json', 'text/plain']) === 'text/plain') {
+      res.setHeader('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
+      return res.status(200).send(metrics.toPrometheusText());
+    }
+    return res.status(200).json(metrics.snapshot());
   });
 
   app.use(globalRateLimiter);
