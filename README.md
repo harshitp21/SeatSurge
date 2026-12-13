@@ -1,6 +1,24 @@
 # SeatSurge
 
-High-concurrency flash-sale ticket booking backend built with Node.js (ESM), Express, PostgreSQL (`pg` raw SQL), Redis (`ioredis` + Lua scripts), BullMQ workers, and Nginx load balancing across 3 stateless API replicas.
+High-concurrency flash-sale ticket booking backend built with **Node.js (ESM)**, **Express**, **PostgreSQL** (`pg` raw SQL), **Redis** (`ioredis` + Lua scripts), **BullMQ** workers, **Nginx** load balancing across 3 stateless API replicas, and a minimal **React + Vite** seat-map UI.
+
+## Key Engineering Highlights
+
+- **Zero Double-Bookings Under Contention:** Atomic all-or-nothing Redis Lua seat locks (**5-minute TTL**) backed by a PostgreSQL `UNIQUE(show_id, seat_id)` constraint; k6 tests with **5,000 booking attempts** from **200 concurrent users** competing for **100 seats** produced **100 confirmed bookings** and **0 duplicates**.
+- **TOCTOU Race Fix:** Identified and closed a check-then-lock window exposed under load testing where a lock could be acquired right as a worker committed and released; caught by the DB unique constraint and resolved with a post-lock PostgreSQL re-check (`src/services/HoldService.js`).
+- **Idempotent Async Checkout & Caching:** Implemented `Idempotency-Key` checkout deduplication and an async **BullMQ** payment/email worker pipeline with exponential-backoff retries and a dead-letter queue (`payment-dlq`), while cutting seat-map p50 read latency by **~38%** (**41ms → 25ms**) via Redis cache-aside.
+- **Stateless Failover Resilience:** Load-balanced **3 stateless API replicas** behind **Nginx** (Docker Compose); stopping `api-2` mid-test caused **0 failed requests out of 8,125** (`100%` checks passed).
+
+## Tech Stack
+
+| Layer | Technology |
+| :--- | :--- |
+| **API & Workers** | Node.js 20+ (ESM), Express, BullMQ, Zod, Pino |
+| **Database** | PostgreSQL (`pg` raw SQL + `UNIQUE(show_id, seat_id)`) |
+| **Cache, Locks & Queue** | Redis (`ioredis` + Lua scripts for holds & sliding-window rate limits) |
+| **Load Balancing & Containers** | Nginx (round-robin + `proxy_next_upstream`), Docker Compose |
+| **Frontend (Minimal UI)** | React, Vite |
+| **Testing & Load Verification** | Jest, Supertest, k6 (`v2.4.0`) |
 
 ## Architecture
 
@@ -118,7 +136,7 @@ npm install
 npm run dev       # http://localhost:5173 (proxies API requests to http://localhost:8080)
 ```
 
-### 3. k6 Load Tests & Verification
+### 4. k6 Load Tests & Verification
 
 ```bash
 # 1. Flash sale: 5,000 iterations competing for 100 seats
@@ -148,3 +166,41 @@ Measured locally in Docker Desktop on one machine (AMD Ryzen 7 5800HS, 15.4 GB h
 | Rate limit burst | `k6 run loadtest/03-rate-limit.js` (35 holds from 1 user) | **15** allowed (`409`), **20** rejected with `429` + `Retry-After` (100% check pass) |
 | Resilience (`docker stop seatsurge-api-2-1` at `t=15s`) | `k6 run loadtest/04-resilience.js` (20 VUs, 45s) | **8,125** reqs (177.77/s), **0.00% failed (0/8,125)**, p50 `5.17ms`, p95 `8.58ms`, p99 `13.5ms`, max `3s` during Nginx failover |
 | Jest + Supertest suite | `npm test` | **15/15** suites, **28/28** tests passed |
+
+## API Endpoints
+
+| Area | Endpoints |
+| :--- | :--- |
+| **Health & Metrics** | `GET /health`, `GET /ready`, `GET /metrics` (`?format=prometheus`) |
+| **Auth** | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` |
+| **Catalog** | `GET /events`, `GET /events/:id`, `GET /shows/:id`, `GET /shows/:id/seats` (`?noCache=1` bypass) |
+| **Holds & Waiting Room** | `POST /shows/:id/holds`, `DELETE /holds/:holdId`, `POST /shows/:id/queue/join`, `GET /shows/:id/queue/status` |
+| **Bookings** | `POST /bookings` (`Idempotency-Key`), `GET /bookings`, `GET /bookings/:id`, `POST /bookings/:id/cancel` |
+| **Admin** | `POST /admin/venues`, `GET /admin/venues`, `GET /admin/venues/:id`, `POST /admin/events`, `POST /admin/shows`, `POST /admin/shows/:id/waiting-room` |
+
+## Folder Structure
+
+```text
+SeatSurge/
+├── src/
+│   ├── app.js / server.js      # Express composition root & graceful shutdown
+│   ├── config/                 # Env validation & booking constants
+│   ├── controllers/            # Auth, Admin, Catalog, Hold, Booking, WaitingRoom
+│   ├── db/migrate.js           # SQL migration runner
+│   ├── events/                 # Domain event bus & booking listeners
+│   ├── lib/                    # pg pool, ioredis, Lua scripts, BullMQ queues, metrics
+│   ├── middleware/             # JWT auth, idempotency, rateLimit, Zod validation, errors
+│   ├── repositories/           # Raw SQL pg repositories
+│   ├── routes/                 # Express routers
+│   ├── services/               # HoldService, BookingService, CatalogService, PaymentService, WaitingRoomService
+│   ├── strategies/             # PaymentStrategy & MockPaymentStrategy
+│   └── workers/                # BullMQ paymentWorker & emailWorker
+├── migrations/001_init.sql     # Relational schema + UNIQUE(show_id, seat_id)
+├── nginx/nginx.conf            # Upstream load balancing across 3 API replicas
+├── frontend/                   # Minimal React + Vite seat map & booking UI
+├── loadtest/                   # k6 scenarios (01-flash-sale .. 04-resilience) + verify-flash-sale.js
+├── results/                    # Raw k6 outputs & SUMMARY.md
+├── tests/                      # 15 Jest unit & integration test suites
+├── docker-compose.yml          # Postgres, Redis, migrate/seed, 3x API, worker, Nginx
+└── .env.example
+```
