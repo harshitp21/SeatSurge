@@ -10,12 +10,14 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
+    "worker": "node src/workers/index.js",
     "migrate": "node src/db/migrate.js",
     "seed": "node scripts/seed.js",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand"
   },
   "dependencies": {
     "bcrypt": "^5.1.1",
+    "bullmq": "^6.7.14",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "ioredis": "^5.4.2",
@@ -30,4 +32,3 @@
     "supertest": "^7.0.0"
   }
 }
-
