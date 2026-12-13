@@ -4,6 +4,7 @@ import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { env } from '../../src/config/env.js';
 import { ROLES } from '../../src/config/constants.js';
+import { MockRedis } from '../helpers/mockRedis.js';
 
 function createMockRepos() {
   const users = [];
@@ -90,6 +91,7 @@ describe('Auth & Admin HTTP integration', () => {
     });
 
     const app = createApp({
+      redis: new MockRedis(),
       userRepository: repos.userRepository,
       venueRepository: repos.venueRepository,
       eventRepository: repos.eventRepository,

@@ -63,10 +63,11 @@ export function buildSeatGrid({
 }
 
 export class AdminService {
-  constructor({ venueRepository, eventRepository, showRepository }) {
+  constructor({ venueRepository, eventRepository, showRepository, catalogService = null }) {
     this.venueRepository = venueRepository;
     this.eventRepository = eventRepository;
     this.showRepository = showRepository;
+    this.catalogService = catalogService;
   }
 
   async createVenue({ name, city, rows, seatsPerRow, categories, defaultCategory, defaultPrice }) {
@@ -98,10 +99,14 @@ export class AdminService {
   }
 
   async createEvent({ title, description = '' }) {
-    return this.eventRepository.create({
+    const event = await this.eventRepository.create({
       title: title.trim(),
       description: description.trim(),
     });
+    if (this.catalogService) {
+      await this.catalogService.invalidateEventsList();
+    }
+    return event;
   }
 
   async createShow({ eventId, venueId, startsAt, saleStartsAt, status }) {
@@ -123,13 +128,17 @@ export class AdminService {
       throw new ValidationError('saleStartsAt must be before or equal to startsAt');
     }
 
-    return this.showRepository.create({
+    const show = await this.showRepository.create({
       eventId,
       venueId,
       startsAt: startsAtDate.toISOString(),
       saleStartsAt: saleStartsAtDate.toISOString(),
       status,
     });
+    if (this.catalogService) {
+      await this.catalogService.invalidateEvent(eventId);
+    }
+    return show;
   }
 }
 

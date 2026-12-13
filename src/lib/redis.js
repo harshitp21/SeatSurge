@@ -2,6 +2,8 @@ import Redis from 'ioredis';
 import { env } from '../config/env.js';
 import { logger } from './logger.js';
 
+let singletonRedis = null;
+
 /**
  * Creates a configured ioredis client.
  * lazyConnect avoids opening sockets just by importing modules in unit tests.
@@ -21,11 +23,15 @@ export function createRedisClient(overrides = {}) {
   return client;
 }
 
-export const redis = createRedisClient();
-
-export async function closeRedis() {
-  if (redis.status !== 'end') {
-    await redis.quit().catch(() => redis.disconnect());
+export function getRedis() {
+  if (!singletonRedis) {
+    singletonRedis = createRedisClient();
   }
+  return singletonRedis;
 }
 
+export async function closeRedis() {
+  if (singletonRedis && singletonRedis.status !== 'end') {
+    await singletonRedis.quit().catch(() => singletonRedis.disconnect());
+  }
+}
