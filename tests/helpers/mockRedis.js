@@ -1,6 +1,8 @@
+import { ACQUIRE_HOLD_LUA, RELEASE_HOLD_LUA } from '../../src/lib/luaScripts.js';
+
 /**
  * Lightweight in-memory Redis double for unit/integration tests when no live Redis is running.
- * Supports string keys with TTL (EX/PX/NX), MGET, DEL, and sorted sets (ZADD/ZRANGE/ZREM/ZRANK).
+ * Supports string keys with TTL (EX/PX/NX), MGET, DEL, sorted sets, and Lua scripts used by SeatSurge.
  */
 export class MockRedis {
   constructor() {
@@ -130,6 +132,65 @@ export class MockRedis {
   async zcard(key) {
     const zset = this.zsets.get(key);
     return zset ? zset.size : 0;
+  }
+
+  /**
+   * Simulates atomic single-threaded Redis Lua script execution synchronously
+   * (no `await` inside the handler so interleaved promises cannot race).
+   */
+  async eval(script, numKeys, ...rest) {
+    const keys = rest.slice(0, numKeys);
+    const argv = rest.slice(numKeys);
+
+    if (script === ACQUIRE_HOLD_LUA) {
+      const holdId = argv[0];
+      const ttlSeconds = Number(argv[1]);
+      const holdPayload = argv[2];
+      const seatCount = keys.length - 1;
+      const conflicts = [];
+
+      for (let i = 0; i < seatCount; i += 1) {
+        if (this.#getEntry(keys[i]) !== null) {
+          conflicts.push(argv[3 + i]);
+        }
+      }
+
+      if (conflicts.length > 0) {
+        return [0, conflicts];
+      }
+
+      const expiresAt = Date.now() + ttlSeconds * 1000;
+      for (let i = 0; i < seatCount; i += 1) {
+        this.store.set(keys[i], { value: String(holdId), expiresAt });
+      }
+      this.store.set(keys[keys.length - 1], { value: String(holdPayload), expiresAt });
+      return [1, []];
+    }
+
+    if (script === RELEASE_HOLD_LUA) {
+      const holdId = argv[0];
+      const expectedUserId = argv[1];
+      const rawHold = this.#getEntry(keys[0]);
+      if (!rawHold) {
+        return 0;
+      }
+
+      const decoded = JSON.parse(rawHold.value);
+      if (expectedUserId !== '' && decoded.userId !== expectedUserId) {
+        return -1;
+      }
+
+      for (let i = 1; i < keys.length; i += 1) {
+        const current = this.#getEntry(keys[i]);
+        if (current && current.value === holdId) {
+          this.store.delete(keys[i]);
+        }
+      }
+      this.store.delete(keys[0]);
+      return 1;
+    }
+
+    throw new Error('MockRedis: unsupported Lua script');
   }
 }
 

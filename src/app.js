@@ -11,12 +11,15 @@ import { BookingRepository } from './repositories/BookingRepository.js';
 import { AuthService } from './services/AuthService.js';
 import { AdminService } from './services/AdminService.js';
 import { CatalogService } from './services/CatalogService.js';
+import { HoldService } from './services/HoldService.js';
 import { AuthController } from './controllers/AuthController.js';
 import { AdminController } from './controllers/AdminController.js';
 import { CatalogController } from './controllers/CatalogController.js';
+import { HoldController } from './controllers/HoldController.js';
 import { createAuthRouter } from './routes/authRoutes.js';
 import { createAdminRouter } from './routes/adminRoutes.js';
 import { createCatalogRouter } from './routes/catalogRoutes.js';
+import { createHoldRouter } from './routes/holdRoutes.js';
 
 /**
  * Builds the Express application with constructor-injected dependencies.
@@ -64,9 +67,19 @@ export function createApp(deps = {}) {
       catalogService,
     });
 
+  const holdService =
+    deps.holdService ||
+    new HoldService({
+      showRepository,
+      venueRepository,
+      bookingRepository,
+      redis: redisClient,
+    });
+
   const authController = new AuthController(authService);
   const adminController = new AdminController(adminService);
   const catalogController = new CatalogController(catalogService);
+  const holdController = new HoldController(holdService);
 
   app.get('/health', (_req, res) => {
     res.status(200).json({ status: 'ok', uptime: process.uptime() });
@@ -75,6 +88,7 @@ export function createApp(deps = {}) {
   app.use('/auth', createAuthRouter(authController));
   app.use('/admin', createAdminRouter(adminController));
   app.use('/', createCatalogRouter(catalogController));
+  app.use('/', createHoldRouter(holdController));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
