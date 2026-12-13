@@ -12,8 +12,12 @@ let queues = null;
 
 export function getBullConnection() {
   if (!bullConnection) {
-    // BullMQ requires maxRetriesPerRequest: null on blocking worker/queue connections.
-    bullConnection = createRedisClient({ maxRetriesPerRequest: null });
+    // BullMQ uses blocking commands (BZPOPMIN/BLMOVE), so it requires
+    // maxRetriesPerRequest: null and must omit short commandTimeout.
+    bullConnection = createRedisClient({
+      maxRetriesPerRequest: null,
+      commandTimeout: undefined,
+    });
   }
   return bullConnection;
 }

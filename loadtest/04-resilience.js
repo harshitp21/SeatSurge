@@ -27,7 +27,9 @@ export function setup() {
 }
 
 export default function (data) {
-  const res = http.get(`${BASE_URL}/shows/${data.showId}/seats`);
+  const res = http.get(`${BASE_URL}/shows/${data.showId}/seats`, {
+    headers: { 'X-Forwarded-For': `10.4.0.${(__VU % 250) + 1}` },
+  });
   const instance = res.headers['X-Instance-Id'] || res.headers['x-instance-id'] || 'unknown';
   servedByInstance.add(1, { instance });
 

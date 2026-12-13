@@ -98,4 +98,39 @@ describe('HoldService', () => {
     const hold2 = await holdService.createHold({ userId: 'user-2', showId, seatIds: [seat1] });
     expect(hold2.seatIds).toEqual([seat1]);
   });
+
+  test('releases Redis lock and throws ConflictError if seat was booked in Postgres during lock acquisition (TOCTOU guard)', async () => {
+    const redis = new MockRedis();
+    let callCount = 0;
+    const holdService = new HoldService({
+      showRepository: {
+        findById: async () => ({
+          id: showId,
+          venueId,
+          status: 'ON_SALE',
+          saleStartsAt: new Date(Date.now() - 60000).toISOString(),
+        }),
+      },
+      venueRepository: {
+        findSeatsByVenueId: async () => [
+          { id: seat1, venueId, rowLabel: 'A', seatNumber: 1, category: 'VIP', basePrice: 15000 },
+        ],
+      },
+      bookingRepository: {
+        // First pre-check sees [] (before commit), post-lock check sees [seat1] (after commit)
+        findConflictingBookedSeats: async () => {
+          callCount += 1;
+          return callCount === 1 ? [] : [seat1];
+        },
+      },
+      redis,
+      holdTtlSeconds: 300,
+    });
+
+    await expect(
+      holdService.createHold({ userId: 'user-1', showId, seatIds: [seat1] })
+    ).rejects.toThrow(ConflictError);
+
+    expect(await redis.get(redisKeys.seatLock(showId, seat1))).toBeNull();
+  });
 });

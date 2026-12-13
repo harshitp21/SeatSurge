@@ -9,12 +9,17 @@ let singletonRedis = null;
  * lazyConnect avoids opening sockets just by importing modules in unit tests.
  */
 export function createRedisClient(overrides = {}) {
-  const client = new Redis(env.REDIS_URL, {
+  const options = {
     commandTimeout: env.REDIS_COMMAND_TIMEOUT_MS,
     maxRetriesPerRequest: 2,
     lazyConnect: true,
     ...overrides,
-  });
+  };
+  if (options.commandTimeout === undefined) {
+    delete options.commandTimeout;
+  }
+
+  const client = new Redis(env.REDIS_URL, options);
 
   client.on('error', (err) => {
     logger.error({ err }, 'Redis client error');

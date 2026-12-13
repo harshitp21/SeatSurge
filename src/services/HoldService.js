@@ -115,6 +115,20 @@ export class HoldService {
       });
     }
 
+    // Re-check Postgres AFTER acquiring the Redis lock to close the TOCTOU window
+    // between another worker committing booking_seats and releasing the Redis lock.
+    const postLockBookedConflicts = await this.bookingRepository.findConflictingBookedSeats(
+      showId,
+      uniqueSeatIds
+    );
+    if (postLockBookedConflicts.length > 0) {
+      await this.releaseHoldSystem({ holdId, showId, seatIds: uniqueSeatIds });
+      this.metrics?.incHoldConflict();
+      throw new ConflictError('One or more requested seats are already booked', {
+        unavailableSeatIds: postLockBookedConflicts,
+      });
+    }
+
     return {
       holdId,
       showId,

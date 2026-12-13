@@ -23,7 +23,7 @@ const envSchema = z.object({
   BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(15).default(10),
 
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60000),
-  RATE_LIMIT_GLOBAL_IP_MAX: z.coerce.number().int().positive().default(120),
+  RATE_LIMIT_GLOBAL_IP_MAX: z.coerce.number().int().positive().default(3000),
   RATE_LIMIT_HOLD_USER_MAX: z.coerce.number().int().positive().default(15),
   RATE_LIMIT_HOLD_IP_MAX: z.coerce.number().int().positive().default(40),
   RATE_LIMIT_BOOKING_USER_MAX: z.coerce.number().int().positive().default(10),

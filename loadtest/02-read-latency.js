@@ -35,6 +35,7 @@ export function setup() {
 
 export function readCached(data) {
   const res = http.get(`${BASE_URL}/shows/${data.showId}/seats`, {
+    headers: { 'X-Forwarded-For': `10.2.0.${(__VU % 250) + 1}` },
     tags: { mode: 'cached' },
   });
   check(res, { 'cached 200': (r) => r.status === 200 });
@@ -42,6 +43,7 @@ export function readCached(data) {
 
 export function readUncached(data) {
   const res = http.get(`${BASE_URL}/shows/${data.showId}/seats?noCache=1`, {
+    headers: { 'X-Forwarded-For': `10.2.1.${(__VU % 250) + 1}` },
     tags: { mode: 'uncached' },
   });
   check(res, { 'uncached 200': (r) => r.status === 200 });
