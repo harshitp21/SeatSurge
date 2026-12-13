@@ -137,11 +137,14 @@ k6 run loadtest/04-resilience.js
 
 ## Load Test & Verification Results
 
-| Scenario | Command | Observed / Target Result |
+Measured locally in Docker Desktop on one machine (AMD Ryzen 7 5800HS, 15.4 GB host RAM, 7.46 GiB Docker memory limit, Docker `29.10.1`, k6 `v2.4.0`). Full raw outputs and machine details are in [results/SUMMARY.md](results/SUMMARY.md).
+
+| Scenario | Command / Parameters | Key Measured Results |
 | --- | --- | --- |
-| 200-way parallel hold contention (Supertest + MockRedis) | `npm test` (`holdsConcurrency.test.js`) | **Verified:** 1 x `201 Created`, 199 x `409 Conflict`, 0 double-holds |
-| Idempotency 10x replay (Supertest + MockRedis) | `npm test` (`checkoutIdempotency.test.js`) | **Verified:** 10 identical `202` responses, 1 booking, 1 job enqueued |
-| Flash sale (5,000 requests -> 100 seats) | `k6 run loadtest/01-flash-sale.js` + `npm run verify:loadtest` | *Run locally with Docker + k6:* asserts 100 booked, 0 duplicates, 0 stuck `PENDING` |
-| Read latency (cached vs `?noCache=1`) | `k6 run loadtest/02-read-latency.js` | *Run locally with Docker + k6:* records `p50` / `p95` / `p99` per mode |
-| Rate limiting burst | `k6 run loadtest/03-rate-limit.js` | *Run locally with Docker + k6:* verifies `429` + `Retry-After` |
-| Resilience (`docker compose stop api-2`) | `k6 run loadtest/04-resilience.js` | *Run locally with Docker + k6:* verifies `0%` failed requests via Nginx failover |
+| Flash sale (200 VUs, 5,000 iters) | `k6 run -e VUS=200 -e ITERATIONS=5000 loadtest/01-flash-sale.js` + `verify-flash-sale.js` | **11,103** reqs (578.07/s), **0** TCP errors, **100** holds (`201`), **4,900** conflicts (`409`), **0** `429`s, **100** confirmed, **0** duplicates, **0** `PENDING`; p50 `120.89ms`, p95 `274.02ms`, p99 `504.58ms` |
+| Flash sale (1,000 VUs, 5,000 iters) | `k6 run -e VUS=1000 -e ITERATIONS=5000 loadtest/01-flash-sale.js` + `verify-flash-sale.js` | **10,762** reqs (570.17/s), **341** Windows loopback `connectex` refused errors, **100** holds, **4,559** `409`s, **100** confirmed, **0** duplicates, **0** `PENDING`; p50 `292.4ms`, p95 `4.55s`, p99 `6.35s` |
+| Flash sale (5,000 VUs, 5,000 iters) | `k6 run -e VUS=5000 -e ITERATIONS=5000 loadtest/01-flash-sale.js` + `verify-flash-sale.js` | **7,655** reqs (320.64/s), **3,448** `connectex` refused errors on initial burst, **100** holds, **1,452** `409`s, **100** confirmed, **0** duplicates, **0** `PENDING`; overall p50 `53.18ms` (`785.21ms` on `2xx`), p95 `2.72s`, p99 `4.03s` |
+| Read latency (cached vs `?noCache=1`) | `k6 run loadtest/02-read-latency.js` (50 VUs, 15s each) | **Cached:** 27,933 reqs, p50 `25.34ms`, p95 `39.21ms`, p99 `61.27ms` (0% err). **Uncached:** 17,664 reqs, p50 `41.3ms`, p95 `59.3ms`, p99 `81.37ms` (0% err) |
+| Rate limit burst | `k6 run loadtest/03-rate-limit.js` (35 holds from 1 user) | **15** allowed (`409`), **20** rejected with `429` + `Retry-After` (100% check pass) |
+| Resilience (`docker stop seatsurge-api-2-1` at `t=15s`) | `k6 run loadtest/04-resilience.js` (20 VUs, 45s) | **8,125** reqs (177.77/s), **0.00% failed (0/8,125)**, p50 `5.17ms`, p95 `8.58ms`, p99 `13.5ms`, max `3s` during Nginx failover |
+| Jest + Supertest suite | `npm test` | **15/15** suites, **28/28** tests passed |
