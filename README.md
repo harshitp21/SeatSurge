@@ -110,6 +110,14 @@ npm run worker    # BullMQ worker process
 npm test          # Jest unit + integration + concurrency + idempotency suite
 ```
 
+### 3. Minimal React + Vite Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev       # http://localhost:5173 (proxies API requests to http://localhost:8080)
+```
+
 ### 3. k6 Load Tests & Verification
 
 ```bash
