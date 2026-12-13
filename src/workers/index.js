@@ -11,6 +11,7 @@ import { VenueRepository } from '../repositories/VenueRepository.js';
 import { CatalogService } from '../services/CatalogService.js';
 import { HoldService } from '../services/HoldService.js';
 import { PaymentService } from '../services/PaymentService.js';
+import { WaitingRoomService } from '../services/WaitingRoomService.js';
 import { MockPaymentStrategy } from '../strategies/MockPaymentStrategy.js';
 import { createDomainEventBus } from '../events/eventBus.js';
 import { registerBookingListeners } from '../events/registerBookingListeners.js';
@@ -65,11 +66,14 @@ const paymentService = new PaymentService({
 
 const paymentWorker = createPaymentWorker({ connection, paymentService });
 const emailWorker = createEmailWorker({ connection });
+const waitingRoomService = new WaitingRoomService({ showRepository, redis });
+waitingRoomService.startAdmissionLoop(1000);
 
-logger.info('SeatSurge BullMQ workers started (payment + email)');
+logger.info('SeatSurge BullMQ workers & waiting room admission loop started');
 
 async function shutdown(signal) {
   logger.info({ signal }, 'Shutting down BullMQ workers');
+  waitingRoomService.stopAdmissionLoop();
   await Promise.all([paymentWorker.close(), emailWorker.close()]);
   await Promise.all([closeQueues(), closePool(), closeRedis()]);
   logger.info('Workers shutdown complete');

@@ -17,6 +17,7 @@ export const redisKeys = {
 
   waitingRoomQueue: (showId) => `wr:queue:${showId}`,
   waitingRoomEnabled: (showId) => `wr:enabled:${showId}`,
+  waitingRoomActiveShows: () => 'wr:active_shows',
   waitingRoomToken: (showId, userId) => `wr:token:${showId}:${userId}`,
 };
 

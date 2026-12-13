@@ -12,6 +12,7 @@ export class MockRedis {
   constructor() {
     this.store = new Map(); // key -> { value: string, expiresAt: number | null }
     this.zsets = new Map(); // key -> Map<member, score>
+    this.sets = new Map(); // key -> Set<member>
   }
 
   #isExpired(entry) {
@@ -97,15 +98,67 @@ export class MockRedis {
     return 1;
   }
 
-  async zadd(key, score, member) {
+  async zadd(key, ...args) {
     if (!this.zsets.has(key)) this.zsets.set(key, new Map());
     const zset = this.zsets.get(key);
-    const isNew = !zset.has(member);
-    if (isNew) {
-      zset.set(member, Number(score));
-      return 1;
+
+    let onlyIfAbsent = false;
+    let idx = 0;
+    if (String(args[0]).toUpperCase() === 'NX') {
+      onlyIfAbsent = true;
+      idx = 1;
     }
-    return 0;
+
+    const score = Number(args[idx]);
+    const member = String(args[idx + 1]);
+    const exists = zset.has(member);
+
+    if (onlyIfAbsent && exists) {
+      return 0;
+    }
+
+    zset.set(member, score);
+    return exists ? 0 : 1;
+  }
+
+  async zpopmin(key, count = 1) {
+    const zset = this.zsets.get(key);
+    if (!zset || zset.size === 0) return [];
+    const sorted = [...zset.entries()].sort((a, b) => a[1] - b[1]).slice(0, count);
+    const result = [];
+    for (const [member, score] of sorted) {
+      zset.delete(member);
+      result.push(member, String(score));
+    }
+    return result;
+  }
+
+  async sadd(key, ...members) {
+    if (!this.sets.has(key)) this.sets.set(key, new Set());
+    const set = this.sets.get(key);
+    let added = 0;
+    for (const m of members) {
+      if (!set.has(m)) {
+        set.add(m);
+        added += 1;
+      }
+    }
+    return added;
+  }
+
+  async srem(key, ...members) {
+    const set = this.sets.get(key);
+    if (!set) return 0;
+    let removed = 0;
+    for (const m of members) {
+      if (set.delete(m)) removed += 1;
+    }
+    return removed;
+  }
+
+  async smembers(key) {
+    const set = this.sets.get(key);
+    return set ? [...set] : [];
   }
 
   async zrank(key, member) {

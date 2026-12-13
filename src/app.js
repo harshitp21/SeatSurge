@@ -17,16 +17,19 @@ import { AdminService } from './services/AdminService.js';
 import { CatalogService } from './services/CatalogService.js';
 import { HoldService } from './services/HoldService.js';
 import { BookingService } from './services/BookingService.js';
+import { WaitingRoomService } from './services/WaitingRoomService.js';
 import { AuthController } from './controllers/AuthController.js';
 import { AdminController } from './controllers/AdminController.js';
 import { CatalogController } from './controllers/CatalogController.js';
 import { HoldController } from './controllers/HoldController.js';
 import { BookingController } from './controllers/BookingController.js';
+import { WaitingRoomController } from './controllers/WaitingRoomController.js';
 import { createAuthRouter } from './routes/authRoutes.js';
 import { createAdminRouter } from './routes/adminRoutes.js';
 import { createCatalogRouter } from './routes/catalogRoutes.js';
 import { createHoldRouter } from './routes/holdRoutes.js';
 import { createBookingRouter } from './routes/bookingRoutes.js';
+import { createWaitingRoomRouter } from './routes/waitingRoomRoutes.js';
 
 /**
  * Builds the Express application with constructor-injected dependencies.
@@ -78,6 +81,13 @@ export function createApp(deps = {}) {
       catalogService,
     });
 
+  const waitingRoomService =
+    deps.waitingRoomService ||
+    new WaitingRoomService({
+      showRepository,
+      redis: redisClient,
+    });
+
   const holdService =
     deps.holdService ||
     new HoldService({
@@ -86,6 +96,7 @@ export function createApp(deps = {}) {
       bookingRepository,
       redis: redisClient,
       metrics,
+      waitingRoomService,
     });
 
   const paymentQueue = deps.paymentQueue || {
@@ -145,6 +156,7 @@ export function createApp(deps = {}) {
   const catalogController = new CatalogController(catalogService);
   const holdController = new HoldController(holdService);
   const bookingController = new BookingController(bookingService);
+  const waitingRoomController = new WaitingRoomController(waitingRoomService);
 
   app.get('/health', (_req, res) => {
     if (isShuttingDown()) {
@@ -198,6 +210,7 @@ export function createApp(deps = {}) {
   app.use('/', createCatalogRouter(catalogController));
   app.use('/', createHoldRouter(holdController, { holdRateLimiter }));
   app.use('/', createBookingRouter(bookingController, { redis: redisClient, bookingRateLimiter }));
+  app.use('/', createWaitingRoomRouter(waitingRoomController));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
