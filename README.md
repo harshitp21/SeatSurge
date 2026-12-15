@@ -17,13 +17,13 @@ https://github.com/user-attachments/assets/3fc8f02a-39f0-4bcd-8c66-cf3040ab4f76
 
 | Events | Seat map and hold countdown |
 |---|---|
-| ![Events](docs/screenshots/events.png) | ![Seat map](docs/screenshots/seat_map.png) |
+| ![Events](docs/events.png) | ![Seat map](docs/seat_map.png) |
 
 | Conflict for a second user | Confirmed booking |
 |---|---|
-| ![Conflict](docs/screenshots/conflict.png) | ![Confirmed](docs/screenshots/confirmed.png) |
+| ![Conflict](docs/conflict.png) | ![Confirmed](docs/confirmed.png) |
 
-![Flash-sale verification: 100 booked, 0 duplicates](docs/screenshots/verify_result.png)
+![Flash-sale verification: 100 booked, 0 duplicates](docs/verify_result.png)
 
 
 
