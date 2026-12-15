@@ -1,13 +1,18 @@
 # SeatSurge
 
+## Demo
+
+Demo video / screenshots: coming soon
+
 High-concurrency flash-sale ticket booking backend built with **Node.js (ESM)**, **Express**, **PostgreSQL** (`pg` raw SQL), **Redis** (`ioredis` + Lua scripts), **BullMQ** workers, **Nginx** load balancing across 3 stateless API replicas, and a minimal **React + Vite** seat-map UI.
 
 ## Key Engineering Highlights
 
 - **Zero Double-Bookings Under Contention:** Atomic all-or-nothing Redis Lua seat locks (**5-minute TTL**) backed by a PostgreSQL `UNIQUE(show_id, seat_id)` constraint; k6 tests with **5,000 booking attempts** from **200 concurrent users** competing for **100 seats** produced **100 confirmed bookings** and **0 duplicates**.
 - **TOCTOU Race Fix:** Identified and closed a check-then-lock window exposed under load testing where a lock could be acquired right as a worker committed and released; caught by the DB unique constraint and resolved with a post-lock PostgreSQL re-check (`src/services/HoldService.js`).
-- **Idempotent Async Checkout & Caching:** Implemented `Idempotency-Key` checkout deduplication and an async **BullMQ** payment/email worker pipeline with exponential-backoff retries and a dead-letter queue (`payment-dlq`), while cutting seat-map p50 read latency by **~38%** (**41ms → 25ms**) via Redis cache-aside.
-- **Stateless Failover Resilience:** Load-balanced **3 stateless API replicas** behind **Nginx** (Docker Compose); stopping `api-2` mid-test caused **0 failed requests out of 8,125** (`100%` checks passed).
+- **Idempotent Async Checkout & Caching:** Implemented `Idempotency-Key` checkout deduplication and an async **BullMQ** payment/email worker pipeline with exponential-backoff retries and a dead-letter queue (`payment-dlq`), while cutting seat-map p50 read latency by **~35%** (**37.87ms → 24.44ms** median across 3 runs) via Redis cache-aside.
+- **Stateless Failover Resilience:** Load-balanced **3 stateless API replicas** behind **Nginx** (Docker Compose); stopping `api-2` mid-test produced **0 failed requests in each of 3 runs** (median **8,479 requests**, **100%** checks passed).
+- **Nginx/Node Keepalive Timeout Alignment:** Observed a pre-fix regression during testing where Node's default `5s` `keepAliveTimeout` closed idle pooled sockets before Nginx's `60s` upstream idle timeout, causing `upstream prematurely closed connection` and `502`s during replica failover; resolved by setting `keepalive_timeout 30s` in `nginx/nginx.conf`, Node `keepAliveTimeout = 65000` (`headersTimeout = 66000`) in `src/server.js`, and bounding `proxy_next_upstream` retries (`proxy_next_upstream_tries 3`, `proxy_next_upstream_timeout 5s`, `proxy_connect_timeout 1s`).
 
 ## Tech Stack
 
@@ -87,17 +92,17 @@ sequenceDiagram
 ## Design Decisions and Tradeoffs
 
 1. **Why Redis Lua locks + PostgreSQL `UNIQUE(show_id, seat_id)`?**
-   - **Redis Lua locks** absorb 99% of flash-sale contention in memory in sub-millisecond time with automatic 5-minute TTL expiry (`EX 300`) and all-or-nothing multi-seat acquisition—no long-lived database row locks (`SELECT ... FOR UPDATE`) holding connections during user checkout think time.
+   - **Redis Lua locks** handle flash-sale contention in memory in sub-millisecond time with automatic 5-minute TTL expiry (`EX 300`) and all-or-nothing multi-seat acquisition—no long-lived database row locks (`SELECT ... FOR UPDATE`) holding connections during user checkout think time.
    - **PostgreSQL `UNIQUE(show_id, seat_id)`** on `booking_seats` serves as the final invariant safety net. Even if a Redis lock expires right as a payment worker finishes charging or Redis fails over, Postgres physically rejects any double-booking with SQLSTATE `23505`.
    - **Tradeoff:** Slight complexity coordinating two stores (locks in Redis, permanent bookings in Postgres) and invalidating `cache:show:{id}:booked_seats` on confirm/cancel.
 
 2. **What happens if Redis goes down?**
-   - **Catalog reads (`GET /events`, `GET /shows/:id`)**: `CatalogService` catches Redis read/write errors and degrades gracefully to PostgreSQL.
-   - **Seat holds & checkout**: Fails closed (`500`/`503`) rather than issuing uncoordinated holds across 3 stateless API instances. Combined with `/ready` returning `503` when Redis `PING` fails, Nginx stops routing to unhealthy nodes, and Postgres `UNIQUE(show_id, seat_id)` prevents corruption of confirmed bookings.
-   - **Recovery:** Redis AOF (`--appendonly yes`) preserves queue/idempotency state across restarts; any missed hold TTLs auto-expire cleanly.
+   - **Catalog reads (`GET /events`, `GET /events/:id`, `GET /shows/:id`)**: `CatalogService` catches Redis cache read/write errors and degrades gracefully to PostgreSQL (note: `GET /shows/:id/seats` still queries Redis `MGET` for live hold locks).
+   - **Seat holds & checkout**: Fails closed (`500`/`503`) rather than issuing uncoordinated holds across 3 stateless API instances. Nginx OSS uses passive failure detection (`max_fails=2 fail_timeout=10s` and `proxy_next_upstream` on `error timeout http_502 http_503 http_504`) to route around failing upstreams, while `/ready` returns `503` when Postgres or Redis checks fail so Docker Compose healthchecks (and external orchestrators) mark the container unhealthy. PostgreSQL `UNIQUE(show_id, seat_id)` prevents corruption of confirmed bookings.
+   - **Recovery:** Redis AOF (`--appendonly yes` in `docker-compose.yml`) preserves queue/idempotency state across restarts; any missed hold TTLs auto-expire cleanly.
 
 3. **What changes at 100x scale?**
-   - **Redis:** Move from single Redis to Redis Cluster, hash-tagging lock keys by `{showId}` (`seat_lock:{showId}:{seatId}` already shares `{showId}`) so multi-seat Lua scripts stay single-slot atomic.
+   - **Redis:** Move from single Redis to Redis Cluster; lock keys currently use `seat_lock:<showId>:<seatId>` without braces, so lock keys would need a hash tag such as `seat_lock:{showId}:...` (literal braces around `showId`) to keep multi-seat Lua scripts on one hash slot.
    - **PostgreSQL:** Add read replicas for catalog/history queries, partition `bookings`, `booking_seats`, and `audit_log` by time or `show_id`, and put PgBouncer in front of Postgres to multiplex thousands of API/worker connections.
    - **Traffic shaping:** Enable the Virtual Waiting Room (`POST /shows/:id/queue/join`) ahead of `POST /holds`, place CDN/edge caching in front of `GET /events` and static seat layouts, and horizontally autoscale BullMQ payment workers independently from API replicas.
 
@@ -111,7 +116,7 @@ docker compose up --build
 
 Once healthy, open the web app at **`http://localhost:8080`** (Nginx serves the built React frontend and load-balances API requests across `api-1`, `api-2`, and `api-3`).
 
-Demo login credentials (from `scripts/seed.js`):
+Demo login credentials (from `scripts/seed.js`; Docker Compose passwords and demo logins are for local demo use only):
 - **Standard user:** `user1@seatsurge.local` / `Password123!` (1,000 test accounts `user1`–`user1000` seeded)
 - **Admin:** `admin@seatsurge.local` / `AdminPass123!`
 - **Seeded catalog:** 7 realistic events across 4 venues in New Delhi, Mumbai, Pune, and Bengaluru (including *Aarav Mehta Quartet: Monsoon Sessions* at *Prithvi Courtyard Hall* with 10x10 = 100 seats for flash-sale load tests).
