@@ -100,6 +100,7 @@ sequenceDiagram
    - **Catalog reads (`GET /events`, `GET /events/:id`, `GET /shows/:id`)**: `CatalogService` catches Redis cache read/write errors and degrades gracefully to PostgreSQL (note: `GET /shows/:id/seats` still queries Redis `MGET` for live hold locks).
    - **Seat holds & checkout**: Fails closed (`500`/`503`) rather than issuing uncoordinated holds across 3 stateless API instances. Nginx OSS uses passive failure detection (`max_fails=2 fail_timeout=10s` and `proxy_next_upstream` on `error timeout http_502 http_503 http_504`) to route around failing upstreams, while `/ready` returns `503` when Postgres or Redis checks fail so Docker Compose healthchecks (and external orchestrators) mark the container unhealthy. PostgreSQL `UNIQUE(show_id, seat_id)` prevents corruption of confirmed bookings.
    - **Recovery:** Redis AOF (`--appendonly yes` in `docker-compose.yml`) preserves queue/idempotency state across restarts; any missed hold TTLs auto-expire cleanly.
+   - **Verified manually** by running `docker compose stop redis`: seat holds return an error, catalog pages (events) still load from PostgreSQL, and `/ready` returns `503`.
 
 3. **What changes at 100x scale?**
    - **Redis:** Move from single Redis to Redis Cluster; lock keys currently use `seat_lock:<showId>:<seatId>` without braces, so lock keys would need a hash tag such as `seat_lock:{showId}:...` (literal braces around `showId`) to keep multi-seat Lua scripts on one hash slot.
