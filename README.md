@@ -2,7 +2,7 @@
 
 ## Demo
 
-Demo video / screenshots: 
+Demo video : 
 
 https://github.com/user-attachments/assets/3fc8f02a-39f0-4bcd-8c66-cf3040ab4f76
 
