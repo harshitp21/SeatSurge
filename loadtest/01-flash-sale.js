@@ -1,6 +1,7 @@
 import http from 'k6/http';
-import { check, sleep } from 'k6';
+import { sleep } from 'k6';
 import { Counter } from 'k6/metrics';
+import { resolveTargetShow } from './helpers.js';
 
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
 
@@ -23,22 +24,7 @@ export const options = {
 };
 
 export function setup() {
-  const eventsRes = http.get(`${BASE_URL}/events`);
-  check(eventsRes, { 'events listed': (r) => r.status === 200 });
-  const events = eventsRes.json('events') || [];
-  if (events.length === 0) {
-    throw new Error('No seeded events found. Run `npm run seed` first.');
-  }
-
-  const eventDetailRes = http.get(`${BASE_URL}/events/${events[0].id}`);
-  const shows = eventDetailRes.json('event.shows') || [];
-  if (shows.length === 0) {
-    throw new Error('No seeded show found for event.');
-  }
-  const showId = shows[0].id;
-
-  const seatMapRes = http.get(`${BASE_URL}/shows/${showId}/seats`);
-  const seats = seatMapRes.json('seats') || [];
+  const { showId, seats } = resolveTargetShow(BASE_URL, __ENV.SHOW_ID);
 
   // Login seeded users in batches across the 3 API replicas so setup completes quickly.
   const tokenPoolSize = Number(__ENV.TOKEN_POOL_SIZE || 1000);

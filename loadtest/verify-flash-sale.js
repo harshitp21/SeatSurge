@@ -4,13 +4,22 @@ const EXPECTED_SEATS = Number(process.env.EXPECTED_SEATS || 100);
 const WAIT_TIMEOUT_MS = Number(process.env.WAIT_TIMEOUT_MS || 20000);
 
 async function verify() {
-  const { rows: shows } = await pool.query(
-    `SELECT id FROM shows ORDER BY created_at DESC LIMIT 1`
-  );
-  if (shows.length === 0) {
-    throw new Error('No show found in database');
+  let showId = process.env.SHOW_ID;
+  if (!showId) {
+    const { rows: shows } = await pool.query(
+      `SELECT s.id
+       FROM shows s
+       JOIN seats st ON st.venue_id = s.venue_id
+       GROUP BY s.id, s.created_at
+       HAVING COUNT(st.id) = 100
+       ORDER BY s.created_at DESC
+       LIMIT 1`
+    );
+    if (shows.length === 0) {
+      throw new Error('No 100-seat show found in database (set SHOW_ID to target a specific show)');
+    }
+    showId = shows[0].id;
   }
-  const showId = process.env.SHOW_ID || shows[0].id;
 
   // Wait briefly for any in-flight BullMQ payment jobs to finish draining
   const deadline = Date.now() + WAIT_TIMEOUT_MS;

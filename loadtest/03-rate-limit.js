@@ -1,6 +1,7 @@
 import http from 'k6/http';
 import { check } from 'k6';
 import { Counter } from 'k6/metrics';
+import { resolveTargetShow } from './helpers.js';
 
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
 const rateLimitedCount = new Counter('rate_limited_429');
@@ -11,13 +12,8 @@ export const options = {
 };
 
 export function setup() {
-  const eventsRes = http.get(`${BASE_URL}/events`);
-  const events = eventsRes.json('events') || [];
-  const detailRes = http.get(`${BASE_URL}/events/${events[0].id}`);
-  const shows = detailRes.json('event.shows') || [];
-  const showId = shows[0].id;
-  const seatRes = http.get(`${BASE_URL}/shows/${showId}/seats`);
-  const seatId = seatRes.json('seats[0].id');
+  const { showId, seats } = resolveTargetShow(BASE_URL, __ENV.SHOW_ID);
+  const seatId = seats[0]?.id;
 
   const loginRes = http.post(
     `${BASE_URL}/auth/login`,
