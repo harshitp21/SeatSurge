@@ -1,10 +1,29 @@
-# SeatSurge
+# SeatSurge 
 
 ## Demo
 
-Demo video : 
-
 https://github.com/user-attachments/assets/3fc8f02a-39f0-4bcd-8c66-cf3040ab4f76
+
+**What the video shows (1:49):**
+
+| Time | What happens |
+|---|---|
+| 0:00 - 0:06 | Events list |
+| 0:07 - 0:14 | Show page: seat map with 100 of 100 seats available |
+| 0:30 - 0:36 | User 1 holds seats; the 5-minute countdown starts (Redis lock with TTL) |
+| 0:37 - 0:54 | User 2 tries the same seats and is rejected with a conflict message |
+| 0:55 - 1:03 | User 1 pays; the BullMQ worker confirms the booking asynchronously |
+| 1:23 - 1:49 | My bookings page |
+
+| Events | Seat map and hold countdown |
+|---|---|
+| ![Events](docs/screenshots/events.png) | ![Seat map](docs/screenshots/seat-map.png) |
+
+| Conflict for a second user | Confirmed booking |
+|---|---|
+| ![Conflict](docs/screenshots/conflict.png) | ![Confirmed](docs/screenshots/confirmed.png) |
+
+![Flash-sale verification: 100 booked, 0 duplicates](docs/screenshots/verify-results.png)
 
 
 
