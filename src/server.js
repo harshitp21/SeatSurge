@@ -18,6 +18,11 @@ const server = app.listen(env.PORT, () => {
   );
 });
 
+// Keep Node's idle keep-alive sockets open longer than Nginx's upstream keepalive_timeout (30s)
+// so Nginx closes idle pooled connections cleanly instead of hitting premature upstream closes.
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
+
 async function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
