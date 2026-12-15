@@ -92,7 +92,7 @@ sequenceDiagram
 ## Design Decisions and Tradeoffs
 
 1. **Why Redis Lua locks + PostgreSQL `UNIQUE(show_id, seat_id)`?**
-   - **Redis Lua locks** handle flash-sale contention in memory in sub-millisecond time with automatic 5-minute TTL expiry (`EX 300`) and all-or-nothing multi-seat acquisition—no long-lived database row locks (`SELECT ... FOR UPDATE`) holding connections during user checkout think time.
+   - **Redis Lua locks** handle flash-sale contention in memory with automatic 5-minute TTL expiry (`EX 300`) and all-or-nothing multi-seat acquisition—no long-lived database row locks (`SELECT ... FOR UPDATE`) holding connections during user checkout think time.
    - **PostgreSQL `UNIQUE(show_id, seat_id)`** on `booking_seats` serves as the final invariant safety net. Even if a Redis lock expires right as a payment worker finishes charging or Redis fails over, Postgres physically rejects any double-booking with SQLSTATE `23505`.
    - **Tradeoff:** Slight complexity coordinating two stores (locks in Redis, permanent bookings in Postgres) and invalidating `cache:show:{id}:booked_seats` on confirm/cancel.
 
