@@ -2,7 +2,11 @@
 
 ## Demo
 
-Demo video / screenshots: coming soon
+Demo video / screenshots: 
+
+https://github.com/user-attachments/assets/3fc8f02a-39f0-4bcd-8c66-cf3040ab4f76
+
+
 
 High-concurrency flash-sale ticket booking backend built with **Node.js (ESM)**, **Express**, **PostgreSQL** (`pg` raw SQL), **Redis** (`ioredis` + Lua scripts), **BullMQ** workers, **Nginx** load balancing across 3 stateless API replicas, and a minimal **React + Vite** seat-map UI.
 
