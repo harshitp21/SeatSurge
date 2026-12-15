@@ -1,0 +1,189 @@
+﻿
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: loadtest/02-read-latency.js
+        output: -
+
+     scenarios: (100.00%) 2 scenarios, 100 max VUs, 1m2s max duration (incl. graceful stop):
+              * cached_reads: 50 looping VUs for 15s (exec: readCached, gracefulStop: 30s)
+              * uncached_reads: 50 looping VUs for 15s (exec: readUncached, startTime: 17s, gracefulStop: 30s)
+
+
+running (0m01.0s), 050/100 VUs, 1781 complete and 0 interrupted iterations
+cached_reads     [   6% ] 50 VUs   00.9s/15s
+uncached_reads • [   0% ] waiting  16.1s
+
+running (0m02.0s), 050/100 VUs, 3360 complete and 0 interrupted iterations
+cached_reads     [  13% ] 50 VUs   01.9s/15s
+uncached_reads • [   0% ] waiting  15.1s
+
+running (0m03.0s), 050/100 VUs, 5067 complete and 0 interrupted iterations
+cached_reads     [  19% ] 50 VUs   02.9s/15s
+uncached_reads • [   0% ] waiting  14.1s
+
+running (0m04.0s), 050/100 VUs, 6958 complete and 0 interrupted iterations
+cached_reads     [  26% ] 50 VUs   03.9s/15s
+uncached_reads • [   0% ] waiting  13.1s
+
+running (0m05.0s), 050/100 VUs, 8855 complete and 0 interrupted iterations
+cached_reads     [  33% ] 50 VUs   04.9s/15s
+uncached_reads • [   0% ] waiting  12.1s
+
+running (0m06.0s), 050/100 VUs, 10738 complete and 0 interrupted iterations
+cached_reads     [  39% ] 50 VUs   05.9s/15s
+uncached_reads • [   0% ] waiting  11.1s
+
+running (0m07.0s), 050/100 VUs, 12657 complete and 0 interrupted iterations
+cached_reads     [  46% ] 50 VUs   06.9s/15s
+uncached_reads • [   0% ] waiting  10.1s
+
+running (0m08.0s), 050/100 VUs, 14671 complete and 0 interrupted iterations
+cached_reads     [  53% ] 50 VUs   07.9s/15s
+uncached_reads • [   0% ] waiting  09.1s
+
+running (0m09.0s), 050/100 VUs, 16553 complete and 0 interrupted iterations
+cached_reads     [  59% ] 50 VUs   08.9s/15s
+uncached_reads • [   0% ] waiting  08.1s
+
+running (0m10.0s), 050/100 VUs, 18568 complete and 0 interrupted iterations
+cached_reads     [  66% ] 50 VUs   09.9s/15s
+uncached_reads • [   0% ] waiting  07.1s
+
+running (0m11.0s), 050/100 VUs, 20523 complete and 0 interrupted iterations
+cached_reads     [  73% ] 50 VUs   10.9s/15s
+uncached_reads • [   0% ] waiting  06.1s
+
+running (0m12.0s), 050/100 VUs, 22489 complete and 0 interrupted iterations
+cached_reads     [  79% ] 50 VUs   11.9s/15s
+uncached_reads • [   0% ] waiting  05.1s
+
+running (0m13.0s), 050/100 VUs, 24374 complete and 0 interrupted iterations
+cached_reads     [  86% ] 50 VUs   12.9s/15s
+uncached_reads • [   0% ] waiting  04.1s
+
+running (0m14.0s), 050/100 VUs, 26136 complete and 0 interrupted iterations
+cached_reads     [  93% ] 50 VUs   13.9s/15s
+uncached_reads • [   0% ] waiting  03.1s
+
+running (0m15.0s), 050/100 VUs, 28191 complete and 0 interrupted iterations
+cached_reads     [  99% ] 50 VUs   14.9s/15s
+uncached_reads • [   0% ] waiting  02.1s
+
+running (0m16.0s), 000/100 VUs, 28446 complete and 0 interrupted iterations
+cached_reads   ✓ [ 100% ] 50 VUs   15s
+uncached_reads • [   0% ] waiting  01.1s
+
+running (0m17.0s), 000/100 VUs, 28446 complete and 0 interrupted iterations
+cached_reads   ✓ [ 100% ] 50 VUs   15s
+uncached_reads • [   0% ] waiting  00.1s
+
+running (0m18.0s), 050/100 VUs, 29626 complete and 0 interrupted iterations
+cached_reads   ✓ [ 100% ] 50 VUs  15s
+uncached_reads   [   6% ] 50 VUs  00.9s/15s
+
+running (0m19.0s), 050/100 VUs, 30936 complete and 0 interrupted iterations
+cached_reads   ✓ [ 100% ] 50 VUs  15s
+uncached_reads   [  13% ] 50 VUs  01.9s/15s
+
+running (0m20.0s), 050/100 VUs, 32244 complete and 0 interrupted iterations
+cached_reads   ✓ [ 100% ] 50 VUs  15s
+uncached_reads   [  19% ] 50 VUs  02.9s/15s
+
+running (0m21.0s), 050/100 VUs, 33582 complete and 0 interrupted iterations
+cached_reads   ✓ [ 100% ] 50 VUs  15s
+uncached_reads   [  26% ] 50 VUs  03.9s/15s
+
+running (0m22.0s), 050/100 VUs, 34883 complete and 0 interrupted iterations
+cached_reads   ✓ [ 100% ] 50 VUs  15s
+uncached_reads   [  33% ] 50 VUs  04.9s/15s
+
+running (0m23.0s), 050/100 VUs, 36141 complete and 0 interrupted iterations
+cached_reads   ✓ [ 100% ] 50 VUs  15s
+uncached_reads   [  39% ] 50 VUs  05.9s/15s
+
+running (0m24.0s), 050/100 VUs, 37337 complete and 0 interrupted iterations
+cached_reads   ✓ [ 100% ] 50 VUs  15s
+uncached_reads   [  46% ] 50 VUs  06.9s/15s
+
+running (0m25.0s), 050/100 VUs, 38647 complete and 0 interrupted iterations
+cached_reads   ✓ [ 100% ] 50 VUs  15s
+uncached_reads   [  53% ] 50 VUs  07.9s/15s
+
+running (0m26.0s), 050/100 VUs, 39997 complete and 0 interrupted iterations
+cached_reads   ✓ [ 100% ] 50 VUs  15s
+uncached_reads   [  59% ] 50 VUs  08.9s/15s
+
+running (0m27.0s), 050/100 VUs, 41275 complete and 0 interrupted iterations
+cached_reads   ✓ [ 100% ] 50 VUs  15s
+uncached_reads   [  66% ] 50 VUs  09.9s/15s
+
+running (0m28.0s), 050/100 VUs, 42405 complete and 0 interrupted iterations
+cached_reads   ✓ [ 100% ] 50 VUs  15s
+uncached_reads   [  73% ] 50 VUs  10.9s/15s
+
+running (0m29.0s), 050/100 VUs, 43728 complete and 0 interrupted iterations
+cached_reads   ✓ [ 100% ] 50 VUs  15s
+uncached_reads   [  79% ] 50 VUs  11.9s/15s
+
+running (0m30.0s), 050/100 VUs, 45061 complete and 0 interrupted iterations
+cached_reads   ✓ [ 100% ] 50 VUs  15s
+uncached_reads   [  86% ] 50 VUs  12.9s/15s
+
+running (0m31.0s), 050/100 VUs, 46388 complete and 0 interrupted iterations
+cached_reads   ✓ [ 100% ] 50 VUs  15s
+uncached_reads   [  93% ] 50 VUs  13.9s/15s
+
+running (0m32.0s), 050/100 VUs, 47548 complete and 0 interrupted iterations
+cached_reads   ✓ [ 100% ] 50 VUs  15s
+uncached_reads   [  99% ] 50 VUs  14.9s/15s
+
+
+  █ THRESHOLDS 
+
+    http_req_duration{mode:cached}
+    ✓ 'p(95)<50' p(95)=35.92ms
+
+    http_req_duration{mode:uncached}
+    ✓ 'p(95)<250' p(95)=52.41ms
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 47719   1485.549947/s
+    checks_succeeded...: 100.00% 47719 out of 47719
+    checks_failed......: 0.00%   0 out of 47719
+
+    ✓ events listed
+    ✓ cached 200
+    ✓ uncached 200
+
+    HTTP
+    http_req_duration..............: avg=31.29ms min=3.13ms  med=29.49ms max=123.62ms p(90)=43.03ms p(95)=46.94ms p(99)=58.23ms
+      { expected_response:true }...: avg=31.29ms min=3.13ms  med=29.49ms max=123.62ms p(90)=43.03ms p(95)=46.94ms p(99)=58.23ms
+      { mode:cached }..............: avg=26.23ms min=6.76ms  med=25.54ms max=66.67ms  p(90)=33.02ms p(95)=35.92ms p(99)=43.12ms
+      { mode:uncached }............: avg=38.79ms min=14.22ms med=37.88ms max=123.62ms p(90)=47.96ms p(95)=52.41ms p(99)=65.9ms 
+    http_req_failed................: 0.00%  0 out of 47733
+    http_reqs......................: 47733  1485.985784/s
+
+    EXECUTION
+    iteration_duration.............: avg=31.44ms min=8.38ms  med=29.65ms max=124.13ms p(90)=43.17ms p(95)=47.06ms p(99)=58.33ms
+    iterations.....................: 47718  1485.518816/s
+    vus............................: 50     min=0          max=50 
+    vus_max........................: 100    min=100        max=100
+
+    NETWORK
+    data_received..................: 928 MB 29 MB/s
+    data_sent......................: 7.2 MB 223 kB/s
+
+
+
+
+running (0m32.1s), 000/100 VUs, 47718 complete and 0 interrupted iterations
+cached_reads   ✓ [ 100% ] 50 VUs  15s
+uncached_reads ✓ [ 100% ] 50 VUs  15s

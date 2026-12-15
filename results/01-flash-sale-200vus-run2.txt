@@ -1,0 +1,105 @@
+﻿
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: loadtest/01-flash-sale.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 200 max VUs, 3m30s max duration (incl. graceful stop):
+              * flash_sale: 5000 iterations shared among 200 VUs (maxDuration: 3m0s, gracefulStop: 30s)
+
+
+Run          [ 100% ] setup()
+flash_sale   [   0% ]
+
+Run          [ 100% ] setup()
+flash_sale   [   0% ]
+
+Run          [ 100% ] setup()
+flash_sale   [   0% ]
+
+Run          [ 100% ] setup()
+flash_sale   [   0% ]
+
+Run          [ 100% ] setup()
+flash_sale   [   0% ]
+
+Run          [ 100% ] setup()
+flash_sale   [   0% ]
+
+Run          [ 100% ] setup()
+flash_sale   [   0% ]
+
+Run          [ 100% ] setup()
+flash_sale   [   0% ]
+
+Run          [ 100% ] setup()
+flash_sale   [   0% ]
+
+Run          [ 100% ] setup()
+flash_sale   [   0% ]
+
+running (0m11.0s), 200/200 VUs, 290 complete and 0 interrupted iterations
+flash_sale   [   6% ] 200 VUs  0m00.9s/3m0s  0290/5000 shared iters
+
+running (0m12.0s), 200/200 VUs, 876 complete and 0 interrupted iterations
+flash_sale   [  18% ] 200 VUs  0m01.9s/3m0s  0876/5000 shared iters
+
+running (0m13.0s), 200/200 VUs, 1300 complete and 0 interrupted iterations
+flash_sale   [  26% ] 200 VUs  0m02.9s/3m0s  1300/5000 shared iters
+
+running (0m14.0s), 200/200 VUs, 1792 complete and 0 interrupted iterations
+flash_sale   [  36% ] 200 VUs  0m03.9s/3m0s  1792/5000 shared iters
+
+running (0m15.0s), 200/200 VUs, 2440 complete and 0 interrupted iterations
+flash_sale   [  49% ] 200 VUs  0m04.9s/3m0s  2440/5000 shared iters
+
+running (0m16.0s), 200/200 VUs, 3048 complete and 0 interrupted iterations
+flash_sale   [  61% ] 200 VUs  0m05.9s/3m0s  3048/5000 shared iters
+
+running (0m17.0s), 200/200 VUs, 3609 complete and 0 interrupted iterations
+flash_sale   [  72% ] 200 VUs  0m06.9s/3m0s  3609/5000 shared iters
+
+running (0m18.0s), 200/200 VUs, 4366 complete and 0 interrupted iterations
+flash_sale   [  87% ] 200 VUs  0m07.9s/3m0s  4366/5000 shared iters
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 1       0.053254/s
+    checks_succeeded...: 100.00% 1 out of 1
+    checks_failed......: 0.00%   0 out of 1
+
+    ✓ events listed
+
+    CUSTOM
+    booking_accepted...............: 100    5.325444/s
+    hold_conflict..................: 4900   260.946756/s
+    hold_success...................: 100    5.325444/s
+
+    HTTP
+    http_req_duration..............: avg=136.26ms min=2.97ms   med=120.47ms max=841.46ms p(90)=221.8ms  p(95)=268.46ms p(99)=425.47ms
+      { expected_response:true }...: avg=96.53ms  min=2.97ms   med=86.64ms  max=755.49ms p(90)=143.61ms p(95)=170.77ms p(99)=260.94ms
+    http_req_failed................: 44.08% 4900 out of 11115
+    http_reqs......................: 11115  591.923101/s
+
+    EXECUTION
+    iteration_duration.............: avg=342.92ms min=175.76ms med=317.27ms max=1.07s    p(90)=480.67ms p(95)=576.25ms p(99)=725.96ms
+    iterations.....................: 5000   266.2722/s
+    vus............................: 200    min=0             max=200
+    vus_max........................: 200    min=200           max=200
+
+    NETWORK
+    data_received..................: 100 MB 5.3 MB/s
+    data_sent......................: 3.6 MB 194 kB/s
+
+
+
+
+running (0m18.8s), 000/200 VUs, 5000 complete and 0 interrupted iterations
+flash_sale ✓ [ 100% ] 200 VUs  0m08.7s/3m0s  5000/5000 shared iters

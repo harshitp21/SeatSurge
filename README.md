@@ -85,18 +85,18 @@ sequenceDiagram
 
 ## Running Everything
 
-### 1. Start the full stack (Postgres, Redis, Migrations + Seed, 3x API, Worker, Nginx)
+### 1. Start the full stack (Postgres, Redis, Migrations + Seed, 3x API, Worker, Frontend + Nginx)
 
 ```bash
 docker compose up --build
 ```
 
-Nginx exposes the load-balanced API on `http://localhost:8080`.
+Once healthy, open the web app at **`http://localhost:8080`** (Nginx serves the built React frontend and load-balances API requests across `api-1`, `api-2`, and `api-3`).
 
-Seeded credentials (from `scripts/seed.js`):
+Demo login credentials (from `scripts/seed.js`):
+- **Standard user:** `user1@seatsurge.local` / `Password123!` (1,000 test accounts `user1`–`user1000` seeded)
 - **Admin:** `admin@seatsurge.local` / `AdminPass123!`
-- **Test users (1,000):** `user1@seatsurge.local` … `user1000@seatsurge.local` / `Password123!`
-- **Seeded venue/show:** 10x10 = 100 seats (`VIP`, `GOLD`, `STANDARD`).
+- **Seeded catalog:** 7 realistic events across 4 venues in New Delhi, Mumbai, Pune, and Bengaluru (including *Aarav Mehta Quartet: Monsoon Sessions* at *Prithvi Courtyard Hall* with 10x10 = 100 seats for flash-sale load tests).
 
 ### 2. Local development & tests (without Docker)
 
@@ -110,7 +110,9 @@ npm run worker    # BullMQ worker process
 npm test          # Jest unit + integration + concurrency + idempotency suite
 ```
 
-### 3. Minimal React + Vite Frontend
+### 3. Frontend Dev Server (optional, hot reload)
+
+*(When running `docker compose up --build`, the built frontend is already served at `http://localhost:8080`. Use this only for local Vite hot-reload development.)*
 
 ```bash
 cd frontend
@@ -118,9 +120,15 @@ npm install
 npm run dev       # http://localhost:5173 (proxies API requests to http://localhost:8080)
 ```
 
-### 3. k6 Load Tests & Verification
+### 4. k6 Load Tests & Verification
+
+By default, all four k6 scripts and `verify-flash-sale.js` auto-discover the 100-seat show (`Prithvi Courtyard Hall`). You can also target any show explicitly with `SHOW_ID` — `npm run seed` prints `primary100SeatShowId` in its completion log line.
 
 ```bash
+# Optional: target a specific show UUID instead of auto-detecting the 100-seat show
+# k6 run -e SHOW_ID=<uuid> loadtest/01-flash-sale.js
+# SHOW_ID=<uuid> npm run verify:loadtest
+
 # 1. Flash sale: 5,000 iterations competing for 100 seats
 k6 run loadtest/01-flash-sale.js
 npm run verify:loadtest
@@ -137,14 +145,12 @@ k6 run loadtest/04-resilience.js
 
 ## Load Test & Verification Results
 
-Measured locally in Docker Desktop on one machine (AMD Ryzen 7 5800HS, 15.4 GB host RAM, 7.46 GiB Docker memory limit, Docker `29.10.1`, k6 `v2.4.0`). Full raw outputs and machine details are in [results/SUMMARY.md](results/SUMMARY.md).
+Measured locally in Docker Desktop on one machine (AMD Ryzen 7 5800HS, 15.4 GB host RAM / ~3.04 GB free at test start, 7.46 GiB Docker memory limit, ~23% baseline CPU with IDE/browser/Docker running and no extra heavy jobs; Docker `29.10.1`, k6 `v2.4.0`). Each suite was run **3 times** against the final build; medians across the 3 runs are shown below (all individual run numbers and raw outputs are in [results/SUMMARY.md](results/SUMMARY.md)).
 
-| Scenario | Command / Parameters | Key Measured Results |
+| Scenario | Command / Parameters | Median Measured Results (3 runs) |
 | --- | --- | --- |
-| Flash sale (200 VUs, 5,000 iters) | `k6 run -e VUS=200 -e ITERATIONS=5000 loadtest/01-flash-sale.js` + `verify-flash-sale.js` | **11,103** reqs (578.07/s), **0** TCP errors, **100** holds (`201`), **4,900** conflicts (`409`), **0** `429`s, **100** confirmed, **0** duplicates, **0** `PENDING`; p50 `120.89ms`, p95 `274.02ms`, p99 `504.58ms` |
-| Flash sale (1,000 VUs, 5,000 iters) | `k6 run -e VUS=1000 -e ITERATIONS=5000 loadtest/01-flash-sale.js` + `verify-flash-sale.js` | **10,762** reqs (570.17/s), **341** Windows loopback `connectex` refused errors, **100** holds, **4,559** `409`s, **100** confirmed, **0** duplicates, **0** `PENDING`; p50 `292.4ms`, p95 `4.55s`, p99 `6.35s` |
-| Flash sale (5,000 VUs, 5,000 iters) | `k6 run -e VUS=5000 -e ITERATIONS=5000 loadtest/01-flash-sale.js` + `verify-flash-sale.js` | **7,655** reqs (320.64/s), **3,448** `connectex` refused errors on initial burst, **100** holds, **1,452** `409`s, **100** confirmed, **0** duplicates, **0** `PENDING`; overall p50 `53.18ms` (`785.21ms` on `2xx`), p95 `2.72s`, p99 `4.03s` |
-| Read latency (cached vs `?noCache=1`) | `k6 run loadtest/02-read-latency.js` (50 VUs, 15s each) | **Cached:** 27,933 reqs, p50 `25.34ms`, p95 `39.21ms`, p99 `61.27ms` (0% err). **Uncached:** 17,664 reqs, p50 `41.3ms`, p95 `59.3ms`, p99 `81.37ms` (0% err) |
-| Rate limit burst | `k6 run loadtest/03-rate-limit.js` (35 holds from 1 user) | **15** allowed (`409`), **20** rejected with `429` + `Retry-After` (100% check pass) |
-| Resilience (`docker stop seatsurge-api-2-1` at `t=15s`) | `k6 run loadtest/04-resilience.js` (20 VUs, 45s) | **8,125** reqs (177.77/s), **0.00% failed (0/8,125)**, p50 `5.17ms`, p95 `8.58ms`, p99 `13.5ms`, max `3s` during Nginx failover |
+| Flash sale (200 VUs, 5,000 iters) | `k6 run -e VUS=200 -e ITERATIONS=5000 loadtest/01-flash-sale.js` + `verify-flash-sale.js` | **11,115** reqs (`591.92/s`), **100** holds (`201`), **4,900** conflicts (`409`), **0** `429`s, **100** confirmed, **0** duplicates, **0** `PENDING`; p50 `120.47ms`, p95 `268.46ms`, p99 `425.47ms`, max `841.46ms` |
+| Read latency (cached vs `?noCache=1`) | `k6 run loadtest/02-read-latency.js` (50 VUs, 15s each) | **48,825** total reqs (`1,520.51/s`, `0.00%` err). **Cached:** p50 `24.44ms`, p95 `34.47ms`, p99 `43.12ms`. **Uncached:** p50 `37.87ms`, p95 `52.41ms`, p99 `61.26ms` |
+| Rate limit burst | `k6 run loadtest/03-rate-limit.js` (35 holds from 1 user) | **15** allowed (`409`), **20** rejected with `429` + `Retry-After` (`20/20` checks), p50 `3.52ms`, p95 `6.27ms` |
+| Resilience (`docker stop seatsurge-api-2-1` at `t=15s`) | `k6 run loadtest/04-resilience.js` (20 VUs, 45s) | **8,479** reqs (`187.73/s`), **0.00% failed (0/8,479)**, `100.00%` `200 OK`, p50 `5.33ms`, p95 `8.48ms`, p99 `11.59ms`, max `1s` |
 | Jest + Supertest suite | `npm test` | **15/15** suites, **28/28** tests passed |

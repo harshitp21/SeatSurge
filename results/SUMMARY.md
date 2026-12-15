@@ -1,19 +1,19 @@
 # SeatSurge Load Test Results Summary
 
-**Date:** 2026-12-14 (IST) / 2026-12-13 (UTC)  
-**Environment:** All services (`postgres`, `redis`, `api-1`, `api-2`, `api-3`, `worker`, `nginx`) and `k6` ran locally in **Docker Desktop on one machine**.
+**Date:** 2026-12-15 (IST) / 2026-12-14 (UTC)  
+**Configuration:** Final build (`nginx/nginx.conf` failover/keepalive tuning, `src/server.js` `keepAliveTimeout=65000`, React SPA served via Nginx, normalized 7:30 pm IST primary 100-seat show `a213afff-5e48-4e01-a5e9-3f3a5f4bc460`).  
+**Environment:** All services (`postgres`, `redis`, `api-1`, `api-2`, `api-3`, `worker`, `nginx`) and `k6` ran locally in **Docker Desktop on one machine**. Every benchmark was executed **3 consecutive times** with database/Redis resets between runs where required.
 
-## Machine & Runtime Specs
+## Machine Specs & Load Conditions
 
 - **CPU:** AMD Ryzen 7 5800HS with Radeon Graphics (16 logical CPUs available to Docker)
-- **Host RAM:** 15.4 GB
+- **Host RAM:** 15.4 GB total (`~3.04 GB` free physical RAM at test start; ~23% baseline host CPU utilization with Antigravity IDE, Chrome, and Docker Desktop/WSL2 `vmmemWSL` running, no background Vite dev server or other heavy jobs)
 - **Docker Memory Limit:** 7.46 GiB (`8,008,667,136` bytes)
-- **Docker:** `29.10.1` (`docker compose v5.8.1`)
-- **k6:** `v2.4.0` (`windows/amd64`)
+- **Docker / k6:** Docker `29.10.1` (`docker compose v5.8.1`), k6 `v2.4.0` (`windows/amd64`)
 
 ---
 
-## 1. Flash-Sale Contention (`loadtest/01-flash-sale.js` + `loadtest/verify-flash-sale.js`)
+## 1. Flash-Sale Contention (`loadtest/01-flash-sale.js` at 200 VUs + `verify-flash-sale.js`)
 
 Reset before each run:
 ```powershell
@@ -24,84 +24,91 @@ docker compose exec -T redis redis-cli FLUSHDB
 Commands:
 ```powershell
 k6 run --summary-trend-stats="avg,min,med,max,p(90),p(95),p(99)" -e VUS=200 -e ITERATIONS=5000 loadtest/01-flash-sale.js
-k6 run --summary-trend-stats="avg,min,med,max,p(90),p(95),p(99)" -e VUS=1000 -e ITERATIONS=5000 loadtest/01-flash-sale.js
-k6 run --summary-trend-stats="avg,min,med,max,p(90),p(95),p(99)" -e VUS=5000 -e ITERATIONS=5000 loadtest/01-flash-sale.js
 node loadtest/verify-flash-sale.js
 ```
 
-| Metric | 200 VUs | 1,000 VUs | 5,000 VUs |
-| --- | --- | --- | --- |
-| Raw output file | [01-flash-sale-200vus.txt](01-flash-sale-200vus.txt) | [01-flash-sale-1000vus.txt](01-flash-sale-1000vus.txt) | [01-flash-sale-5000vus.txt](01-flash-sale-5000vus.txt) |
-| Active test duration (excl. setup) | 9.1s (19.2s total) | 8.8s (18.9s total) | 13.9s (23.9s total) |
-| Total HTTP requests | 11,103 (578.07/s) | 10,762 (570.17/s) | 7,655 (320.64/s) |
-| Successful holds (`201`) | 100 | 100 | 100 |
-| Hold conflicts (`409`) | 4,900 | 4,559 | 1,452 |
-| Rate limited (`429`) | 0 | 0 | 0 |
-| TCP `connectex` refused errors | 0 | 341 | 3,448 |
-| `http_req_failed` (includes 409 + connectex) | 44.13% (4,900/11,103) | 45.53% (4,900/10,762) | 64.01% (4,900/7,655) |
-| Bookings accepted (`202`) | 100 | 100 | 100 |
-| Confirmed bookings in Postgres | 100 | 100 | 100 |
-| Duplicate seat bookings in Postgres | **0** | **0** | **0** |
-| Bookings stuck in `PENDING` | **0** | **0** | **0** |
-| `http_req_duration` p50 (med) | 120.89ms | 292.4ms | 53.18ms (785.21ms on `2xx`) |
-| `http_req_duration` p95 | 274.02ms | 4.55s | 2.72s (3.93s on `2xx`) |
-| `http_req_duration` p99 | 504.58ms | 6.35s | 4.03s (4.13s on `2xx`) |
-
-**Saturation observation:**
-- **Highest level with zero transport saturation:** **200 VUs** (`0` TCP errors, `0` `5xx` errors, all 5,000 hold attempts reached the API cleanly).
-- At **1,000 VUs** and **5,000 VUs** launched simultaneously from one Windows host against `127.0.0.1:8080`, Windows/Docker Desktop loopback TCP listen backlog refused `341` (1,000 VUs) and `3,448` (5,000 VUs) initial `GET /shows/:id/seats` connections (`connectex: No connection could be made because the target machine actively refused it`). No containers crashed, and Postgres verification still confirmed **100 booked seats, 0 duplicates, and 0 stuck `PENDING` bookings** at every level.
+| Metric | Run 1 | Run 2 | Run 3 | Median |
+| --- | --- | --- | --- | --- |
+| Raw output | [run1](01-flash-sale-200vus-run1.txt) / [verify](01-flash-sale-200vus-run1-verify.txt) | [run2](01-flash-sale-200vus-run2.txt) / [verify](01-flash-sale-200vus-run2-verify.txt) | [run3](01-flash-sale-200vus-run3.txt) / [verify](01-flash-sale-200vus-run3-verify.txt) | — |
+| Active duration (excl. 10s setup) | 9.8s (19.9s total) | 8.7s (18.8s total) | 7.3s (17.3s total) | **8.7s** (18.8s total) |
+| Total HTTP requests | 11,115 (558.72/s) | 11,115 (591.92/s) | 11,115 (643.00/s) | **11,115 (591.92/s)** |
+| Successful holds (`201`) | 100 | 100 | 100 | **100** |
+| Hold conflicts (`409`) | 4,900 | 4,900 | 4,900 | **4,900** |
+| Rate limited (`429`) | 0 | 0 | 0 | **0** |
+| Bookings accepted (`202`) | 100 | 100 | 100 | **100** |
+| Confirmed bookings in Postgres | 100 | 100 | 100 | **100** |
+| Duplicate seat bookings | 0 | 0 | 0 | **0** |
+| Bookings stuck in `PENDING` | 0 | 0 | 0 | **0** |
+| `http_req_duration` p50 (med) | 132.02ms | 120.47ms | 100.29ms | **120.47ms** |
+| `http_req_duration` p95 | 280.46ms | 268.46ms | 199.36ms | **268.46ms** |
+| `http_req_duration` p99 | 445.79ms | 425.47ms | 229.93ms | **425.47ms** |
+| `http_req_duration` max | 1.5s | 841.46ms | 614.3ms | **841.46ms** |
+| `http_req_failed` (all `409` conflicts) | 44.08% (4,900/11,115) | 44.08% (4,900/11,115) | 44.08% (4,900/11,115) | **44.08%** |
 
 ---
 
 ## 2. Read Latency: Cached vs. Uncached (`loadtest/02-read-latency.js`)
 
-Command:
+Flush Redis before each run, then run:
 ```powershell
+docker compose exec -T redis redis-cli FLUSHDB
 k6 run --summary-trend-stats="avg,min,med,max,p(90),p(95),p(99)" loadtest/02-read-latency.js
 ```
-Raw output: [02-read-latency.txt](02-read-latency.txt)
 
-| Mode (50 VUs, 15s each) | Requests | avg | p50 (med) | p95 | p99 | max | Error Rate |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Cached (`GET /shows/:id/seats`) | 27,933 | 26.72ms | 25.34ms | 39.21ms | 61.27ms | 136.42ms | 0.00% |
-| Uncached (`?noCache=1`) | 17,664 | 42.33ms | 41.3ms | 59.3ms | 81.37ms | 239.38ms | 0.00% |
-
-Total HTTP requests across both scenarios (incl. setup): `45,599` (`1,422.79 req/s`), `0.00%` failed (`45,597/45,597` checks passed).
+| Mode / Metric (50 VUs, 15s each) | Run 1 | Run 2 | Run 3 | Median |
+| --- | --- | --- | --- | --- |
+| Raw output | [run1](02-read-latency-run1.txt) | [run2](02-read-latency-run2.txt) | [run3](02-read-latency-run3.txt) | — |
+| Total HTTP requests (both modes) | 48,825 (1,520.51/s) | 49,915 (1,554.31/s) | 47,733 (1,485.99/s) | **48,825 (1,520.51/s)** |
+| Error rate (`http_req_failed`) | 0.00% | 0.00% | 0.00% | **0.00%** |
+| **Cached** avg / p50 (med) | 25.24ms / 24.44ms | 24.54ms / 23.91ms | 26.23ms / 25.54ms | **25.24ms / 24.44ms** |
+| **Cached** p95 / p99 / max | 34.47ms / 43.45ms / 73.35ms | 33.54ms / 40.74ms / 61.89ms | 35.92ms / 43.12ms / 66.67ms | **34.47ms / 43.12ms / 66.67ms** |
+| **Uncached** avg / p50 (med) | 38.83ms / 37.87ms | 38.35ms / 37.78ms | 38.79ms / 37.88ms | **38.79ms / 37.87ms** |
+| **Uncached** p95 / p99 / max | 53.14ms / 61.26ms / 86.31ms | 51.12ms / 58.84ms / 91.57ms | 52.41ms / 65.9ms / 123.62ms | **52.41ms / 61.26ms / 91.57ms** |
 
 ---
 
 ## 3. Rate Limiting (`loadtest/03-rate-limit.js`)
 
-Command:
+Flush Redis before each run, then run:
 ```powershell
 docker compose exec -T redis redis-cli FLUSHDB
 k6 run --summary-trend-stats="avg,min,med,max,p(90),p(95),p(99)" loadtest/03-rate-limit.js
 ```
-Raw output: [03-rate-limit.txt](03-rate-limit.txt)
 
-- **Iterations:** `35` rapid `POST /shows/:id/holds` requests from `user1@seatsurge.local` (per-user limit = `15` / 60s)
-- **Allowed through rate limiter:** `15` (returned `409` because seat was already booked)
-- **Rate-limited (`429`):** **`20`** (`rate_limited_429: 20`)
-- **`Retry-After` header check:** **`20/20` passed (100.00%)**
-- **p50 / p95 / p99 latency:** `3.49ms` / `5.48ms` / `35.81ms`
+| Metric (35 `POST /holds` iters, 1 user) | Run 1 | Run 2 | Run 3 | Median |
+| --- | --- | --- | --- | --- |
+| Raw output | [run1](03-rate-limit-run1.txt) | [run2](03-rate-limit-run2.txt) | [run3](03-rate-limit-run3.txt) | — |
+| Total HTTP requests | 51 (182.37/s) | 51 (164.25/s) | 51 (188.19/s) | **51 (182.37/s)** |
+| Allowed through limiter (`409` booked) | 15 | 15 | 15 | **15** |
+| Rejected (`429` `rate_limited_429`) | 20 | 20 | 20 | **20** |
+| `Retry-After` header checks | 20/20 (100.00%) | 20/20 (100.00%) | 20/20 (100.00%) | **20/20 (100.00%)** |
+| `http_req_duration` p50 / p95 / p99 | 3.46ms / 6.27ms / 30.6ms | 4.25ms / 6.34ms / 30.44ms | 3.52ms / 5.8ms / 29.41ms | **3.52ms / 6.27ms / 30.44ms** |
 
 ---
 
 ## 4. Resilience / Mid-Test Container Stop (`loadtest/04-resilience.js`)
 
-Command:
+Stop `seatsurge-api-2-1` at `t=15s` during each 45s run, then restart and wait for `(healthy)` + `fail_timeout=10s` expiry before the next run:
 ```powershell
 k6 run --summary-trend-stats="avg,min,med,max,p(90),p(95),p(99)" loadtest/04-resilience.js
-# At t=15s during the 45s run:
-docker stop seatsurge-api-2-1
-# After completion:
-docker start seatsurge-api-2-1
+# At t=15s: docker stop seatsurge-api-2-1
+# After completion: docker start seatsurge-api-2-1
 ```
-Raw output: [04-resilience.txt](04-resilience.txt)
 
-- **VUs / Duration:** `20 VUs` for `45s`
-- **Total HTTP requests:** `8,125` (`177.77 req/s`), `8,123` iterations
-- **Error rate (`http_req_failed`):** **`0.00%` (`0` out of `8,125`)**
-- **Checks passed:** **`100.00%` (`8,123` out of `8,123`)**
-- **Latency (`p50` / `p95` / `p99` / `max`):** `5.17ms` / `8.58ms` / `13.5ms` / `3s` (the `3s` max reflects Nginx `proxy_connect_timeout 3s` + `proxy_next_upstream` retrying seamlessly onto `api-1` and `api-3` when `api-2` stopped)
+| Metric (20 VUs, 45s) | Run 1 | Run 2 | Run 3 | Median |
+| --- | --- | --- | --- | --- |
+| Raw output | [run1](04-resilience-run1.txt) | [run2](04-resilience-run2.txt) | [run3](04-resilience-run3.txt) | — |
+| Total HTTP requests | 8,479 (187.98/s) | 8,288 (183.31/s) | 8,479 (187.73/s) | **8,479 (187.73/s)** |
+| Completed iterations (`served_requests`) | 8,464 | 8,273 | 8,464 | **8,464** |
+| `http_req_failed` | 0.00% (0/8,479) | 0.00% (0/8,288) | 0.00% (0/8,479) | **0.00% (0 failures)** |
+| `status is 200` checks passed | 8,464/8,464 (100.00%) | 8,273/8,273 (100.00%) | 8,464/8,464 (100.00%) | **100.00%** |
+| `http_req_duration` avg / p50 (med) | 5.91ms / 5.31ms | 8.46ms / 5.36ms | 5.97ms / 5.33ms | **5.97ms / 5.33ms** |
+| `http_req_duration` p95 / p99 | 8.44ms / 11.78ms | 8.62ms / 11.59ms | 8.48ms / 11.59ms | **8.48ms / 11.59ms** |
+| `http_req_duration` max | 1s | 1s | 1s | **1s** |
 
+---
+
+## Notes on Earlier Baseline & Before Nginx Keepalive Fix
+
+- **Before nginx keepalive fix:** Prior to tuning `nginx/nginx.conf` (`worker_processes 2`, `keepalive_timeout 30s`, `proxy_connect_timeout 1s`, `proxy_next_upstream_tries 3`, `proxy_next_upstream_timeout 5s`) and aligning `src/server.js` (`server.keepAliveTimeout = 65000`, `server.headersTimeout = 66000`), an intermediate `04-resilience.js` run failed **`2` out of `7,758` requests (`0.02%`)** with a **`28.58s` max latency**. Nginx error logs showed `upstream prematurely closed connection while reading response header from upstream` on `api-1` and `api-3` (Node's default `5s` `keepAliveTimeout` closing pooled sockets before Nginx's `60s` upstream idle timeout), causing workers with `api-2` already down to hit `max_fails=2` and emit `502 no live upstreams`. Those pre-fix uncommitted raw outputs were replaced when the final 3-run benchmarks above were recorded.
+- **Earlier Stage 7 single-run baseline (commit `89ab700`):** Preserved in git history (`git show 89ab700:results/`). That baseline also included `1,000`-VU and `5,000`-VU `01-flash-sale.js` attempts, which were **limited by this single machine's Windows loopback connection limits** (`341` and `3,448` TCP `connectex` refused errors on the simultaneous burst) rather than database double-booking (`0` duplicates, `100` confirmed seats).

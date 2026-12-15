@@ -1,0 +1,9 @@
+﻿Flash-sale Postgres verification: {
+  "showId": "a213afff-5e48-4e01-a5e9-3f3a5f4bc460",
+  "bookedSeats": 100,
+  "expectedSeats": 100,
+  "duplicateSeats": 0,
+  "pendingBookings": 0,
+  "confirmedBookings": 100
+}
+VERIFICATION PASSED: 0 duplicates, 0 stuck PENDING, exact seat count booked.

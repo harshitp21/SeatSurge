@@ -1,0 +1,48 @@
+﻿
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: loadtest/03-rate-limit.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 1 max VUs, 10m30s max duration (incl. graceful stop):
+              * default: 35 iterations shared among 1 VUs (maxDuration: 10m0s, gracefulStop: 30s)
+
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 21      75.091585/s
+    checks_succeeded...: 100.00% 21 out of 21
+    checks_failed......: 0.00%   0 out of 21
+
+    ✓ events listed
+    ✓ has Retry-After header
+
+    CUSTOM
+    rate_limited_429...............: 20     71.515795/s
+
+    HTTP
+    http_req_duration..............: avg=5.05ms min=2.6ms  med=3.46ms max=54.51ms p(90)=5.39ms p(95)=6.27ms  p(99)=30.6ms 
+      { expected_response:true }...: avg=7.32ms min=2.6ms  med=4.77ms max=54.51ms p(90)=6.46ms p(95)=16.25ms p(99)=46.86ms
+    http_req_failed................: 66.66% 34 out of 51
+    http_reqs......................: 51     182.365278/s
+
+    EXECUTION
+    iteration_duration.............: avg=4.12ms min=2.61ms med=3.63ms max=6.84ms  p(90)=5.51ms p(95)=5.79ms  p(99)=6.5ms  
+    iterations.....................: 35     125.152642/s
+
+    NETWORK
+    data_received..................: 125 kB 446 kB/s
+    data_sent......................: 19 kB  69 kB/s
+
+
+
+
+running (00m00.3s), 0/1 VUs, 35 complete and 0 interrupted iterations
+default ✓ [ 100% ] 1 VUs  00m00.1s/10m0s  35/35 shared iters
