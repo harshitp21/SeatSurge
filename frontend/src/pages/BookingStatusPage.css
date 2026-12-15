@@ -1,0 +1,72 @@
+.booking-status-wrap {
+  max-width: 540px;
+}
+
+.ticket-box {
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  background-color: var(--paper-2);
+  padding: 20px;
+  margin-bottom: 18px;
+}
+
+.ticket-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed var(--line);
+  margin-bottom: 14px;
+}
+
+.ticket-status-ok {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ok);
+  border: 1px solid var(--ok);
+  padding: 2px 8px;
+  border-radius: 2px;
+}
+
+.ticket-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+  font-size: 14px;
+}
+
+.ticket-label {
+  color: var(--ink-2);
+}
+
+.ticket-value {
+  text-align: right;
+}
+
+.ticket-id {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-2);
+  word-break: break-all;
+}
+
+.status-panel {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background-color: var(--paper-2);
+  padding: 18px;
+  margin-bottom: 18px;
+}
+
+.status-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 14px;
+}

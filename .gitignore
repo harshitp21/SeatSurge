@@ -4,5 +4,8 @@ frontend/dist/
 .env
 coverage/
 *.log
+*.tmp
+*.temp
+tmp/
 .DS_Store
 

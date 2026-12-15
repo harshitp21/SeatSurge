@@ -1,0 +1,68 @@
+.bookings-table-wrap {
+  overflow-x: auto;
+  border-top: 1px solid var(--line);
+}
+
+.bookings-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  text-align: left;
+}
+
+.bookings-table th {
+  font-weight: 500;
+  color: var(--ink-2);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 10px 12px 10px 0;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.bookings-table td {
+  padding: 12px 12px 12px 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.bookings-status {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.bookings-status.is-confirmed {
+  color: var(--ok);
+}
+
+.bookings-status.is-failed,
+.bookings-status.is-cancelled {
+  color: var(--danger);
+}
+
+.bookings-status.is-pending,
+.bookings-status.is-expired {
+  color: var(--ink-2);
+}
+
+.inline-confirm {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.btn-small {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .bookings-table th:nth-child(4),
+  .bookings-table td:nth-child(4) {
+    display: none;
+  }
+}

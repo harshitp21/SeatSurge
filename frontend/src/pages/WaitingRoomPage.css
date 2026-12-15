@@ -1,0 +1,19 @@
+.waiting-wrap {
+  max-width: 480px;
+}
+
+.waiting-box {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background-color: var(--paper-2);
+  padding: 20px;
+  margin-bottom: 16px;
+}
+
+.waiting-position {
+  font-family: var(--font-mono);
+  font-size: 32px;
+  font-weight: 500;
+  color: var(--ink);
+  margin: 8px 0;
+}

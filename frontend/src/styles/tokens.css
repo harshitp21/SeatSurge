@@ -1,0 +1,19 @@
+:root {
+  --paper: #EDE6D6;
+  --paper-2: #E3DBC8;
+  --ink: #1C1B18;
+  --ink-2: #524E45;
+  --line: #C7BFA9;
+  --accent: #A63823;
+  --accent-hover: #8C2D1B;
+  --held: #D9A441;
+  --ok: #265B42;
+  --danger: #9B2626;
+
+  --font-serif: 'Newsreader', Georgia, serif;
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+
+  --radius: 3px;
+  --max-width: 1100px;
+}
